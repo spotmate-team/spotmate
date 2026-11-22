@@ -14,7 +14,6 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.example.spotmate.MainActivity;
 import com.example.spotmate.R;
 import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuth;
@@ -100,21 +99,27 @@ public class SignUpActivity extends AppCompatActivity {
     private void saveNicknameAndFinish(String nickname) {
         FirebaseUser user = auth.getCurrentUser();
         if (user == null) {
-            goToMain();
+            showMessage("회원가입 성공!");
+            goToLogin();
             return;
         }
         UserProfileChangeRequest request = new UserProfileChangeRequest.Builder()
                 .setDisplayName(nickname)
                 .build();
         user.updateProfile(request).addOnCompleteListener(this, task -> {
-            showMessage("회원가입이 완료되었습니다");
-            goToMain();
+            if (task.isSuccessful()) {
+                showMessage("회원가입 성공! 로그인해 주세요");
+            } else {
+                showMessage("회원가입은 완료됐지만 닉네임 저장에 실패했습니다. 로그인해 주세요");
+            }
+            goToLogin();
         });
     }
 
-    /** Sign-up also signs the user in, so continue straight to the main screen. */
-    private void goToMain() {
-        startActivity(new Intent(this, MainActivity.class)
+    /** Sign-up also signs the user in, so sign out first and send them to the login screen. */
+    private void goToLogin() {
+        auth.signOut();
+        startActivity(new Intent(this, PWAuthActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }
 
