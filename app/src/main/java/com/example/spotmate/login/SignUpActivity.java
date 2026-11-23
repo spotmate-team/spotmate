@@ -15,6 +15,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.spotmate.R;
+import com.example.spotmate.social.UserProfile;
 import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
@@ -22,6 +23,14 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.UserProfileChangeRequest;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FirebaseFirestoreException;
+
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 
 public class SignUpActivity extends AppCompatActivity {
 
@@ -70,6 +79,11 @@ public class SignUpActivity extends AppCompatActivity {
             showMessage("닉네임을 입력하세요");
             return;
         }
+        // The nickname doubles as the friend-search ID, so keep it simple and safe as a Firestore doc id.
+        if (!nickname.matches("[\\p{L}\\p{N}_]{2,20}")) {
+            showMessage("닉네임은 2~20자의 글자, 숫자, _ 만 사용할 수 있어요");
+            return;
+        }
         if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
             showMessage("올바른 이메일 주소를 입력하세요");
             return;
@@ -91,18 +105,63 @@ public class SignUpActivity extends AppCompatActivity {
                         showMessage(errorMessage(task.getException()));
                         return;
                     }
-                    saveNicknameAndFinish(nickname);
+                    reserveNickname(nickname);
                 });
     }
 
-    /** Stores the nickname as the Firebase user's display name, then closes the screen. */
-    private void saveNicknameAndFinish(String nickname) {
+    /**
+     * Claims the nickname (unique, case-insensitive) and creates the users/{uid} profile used by
+     * friend search. If the nickname is already taken, the just-created account is removed again.
+     */
+    private void reserveNickname(String nickname) {
         FirebaseUser user = auth.getCurrentUser();
         if (user == null) {
             showMessage("회원가입 성공!");
             goToLogin();
             return;
         }
+        String lower = nickname.toLowerCase(Locale.ROOT);
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        DocumentReference nameRef = db.collection("nicknames").document(lower);
+        DocumentReference userRef = db.collection(UserProfile.COLLECTION).document(user.getUid());
+
+        db.runTransaction(tx -> {
+            if (tx.get(nameRef).exists()) {
+                throw new FirebaseFirestoreException("nickname taken",
+                        FirebaseFirestoreException.Code.ALREADY_EXISTS);
+            }
+            Map<String, Object> reservation = new HashMap<>();
+            reservation.put("uid", user.getUid());
+            tx.set(nameRef, reservation);
+
+            Map<String, Object> profile = new HashMap<>();
+            profile.put(UserProfile.FIELD_NICKNAME, nickname);
+            profile.put(UserProfile.FIELD_NICKNAME_LOWER, lower);
+            profile.put("createdAt", FieldValue.serverTimestamp());
+            tx.set(userRef, profile);
+            return null;
+        }).addOnCompleteListener(this, task -> {
+            if (task.isSuccessful()) {
+                saveNicknameAndFinish(user, nickname);
+                return;
+            }
+            Exception e = task.getException();
+            boolean taken = e instanceof FirebaseFirestoreException
+                    && ((FirebaseFirestoreException) e).getCode()
+                    == FirebaseFirestoreException.Code.ALREADY_EXISTS;
+            // Roll back the half-finished sign-up so the person can try again.
+            user.delete().addOnCompleteListener(this, deleted -> {
+                auth.signOut();
+                signupButton.setEnabled(true);
+                showMessage(taken
+                        ? getString(R.string.signup_nickname_taken)
+                        : "닉네임 저장에 실패했습니다. 다시 시도해 주세요");
+            });
+        });
+    }
+
+    /** Stores the nickname as the Firebase user's display name, then closes the screen. */
+    private void saveNicknameAndFinish(FirebaseUser user, String nickname) {
         UserProfileChangeRequest request = new UserProfileChangeRequest.Builder()
                 .setDisplayName(nickname)
                 .build();

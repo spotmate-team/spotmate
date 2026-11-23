@@ -43,6 +43,17 @@
             android:name=".login.CloudFirestoreActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <!-- TODO: set exported back to false once a screen navigates here; it is true only so
+             Android Studio can launch this activity directly while there is no entry point. -->
+        <activity
+            android:name=".social.FriendSearchActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="com.example.spotmate.action.FRIEND_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".login.SignOutActivity"
             android:exported="false"
