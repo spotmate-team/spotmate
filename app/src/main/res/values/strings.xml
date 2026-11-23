@@ -12,6 +12,8 @@
     <string name="login_google_button">Google 계정으로 계속하기</string>
     <string name="login_first_time">처음이에요?</string>
     <string name="login_signup">회원가입</string>
+    <!-- Web OAuth client ID of the Firebase project (public identifier, not a secret). -->
+    <string name="google_web_client_id" translatable="false">178902205715-a906eje3jmhbjgitjj6g7qu7vug8vr9o.apps.googleusercontent.com</string>
 
     <!-- Sign up -->
     <string name="signup_nickname_label">닉네임</string>

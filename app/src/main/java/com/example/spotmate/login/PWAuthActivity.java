@@ -2,6 +2,7 @@ package com.example.spotmate.login;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.util.Patterns;
 import android.view.View;
 import android.widget.Button;
@@ -9,19 +10,32 @@ import android.widget.EditText;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
 
 import com.example.spotmate.MainActivity;
 import com.example.spotmate.R;
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.FirebaseTooManyRequestsException;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.GoogleAuthProvider;
 
 public class PWAuthActivity extends AppCompatActivity {
 
@@ -29,6 +43,8 @@ public class PWAuthActivity extends AppCompatActivity {
     private EditText editEmail;
     private EditText editPassword;
     private Button loginButton;
+    private View googleButton;
+    private CredentialManager credentialManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,7 +70,74 @@ public class PWAuthActivity extends AppCompatActivity {
         loginButton = findViewById(R.id.login_button);
         loginButton.setOnClickListener(v -> signIn());
 
-        // TODO: connect google_button to Google sign-in.
+        credentialManager = CredentialManager.create(this);
+        googleButton = findViewById(R.id.google_button);
+        googleButton.setOnClickListener(v -> signInWithGoogle());
+    }
+
+    private void signInWithGoogle() {
+        GetGoogleIdOption googleIdOption = new GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(false)
+                .setServerClientId(getString(R.string.google_web_client_id))
+                .build();
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(googleIdOption)
+                .build();
+
+        googleButton.setEnabled(false);
+        credentialManager.getCredentialAsync(
+                this,
+                request,
+                new CancellationSignal(),
+                ContextCompat.getMainExecutor(this),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse response) {
+                        handleGoogleCredential(response.getCredential());
+                    }
+
+                    @Override
+                    public void onError(GetCredentialException e) {
+                        googleButton.setEnabled(true);
+                        showMessage(googleErrorMessage(e));
+                    }
+                });
+    }
+
+    private void handleGoogleCredential(Credential credential) {
+        if (!(credential instanceof CustomCredential)
+                || !GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+            googleButton.setEnabled(true);
+            showMessage("지원하지 않는 로그인 방식입니다");
+            return;
+        }
+        String idToken;
+        try {
+            idToken = GoogleIdTokenCredential.createFrom(credential.getData()).getIdToken();
+        } catch (Exception e) {
+            googleButton.setEnabled(true);
+            showMessage("구글 로그인에 실패했습니다");
+            return;
+        }
+        auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null))
+                .addOnCompleteListener(this, task -> {
+                    googleButton.setEnabled(true);
+                    if (!task.isSuccessful()) {
+                        showMessage(errorMessage(task.getException()));
+                        return;
+                    }
+                    onSignedIn(auth.getCurrentUser(), "");
+                });
+    }
+
+    private String googleErrorMessage(GetCredentialException e) {
+        if (e instanceof GetCredentialCancellationException) {
+            return "구글 로그인이 취소되었습니다";
+        }
+        if (e instanceof NoCredentialException) {
+            return "기기에 로그인된 구글 계정이 없습니다. 계정을 추가한 뒤 다시 시도하세요";
+        }
+        return "구글 로그인에 실패했습니다: " + e.getMessage();
     }
 
     private void signIn() {
@@ -78,14 +161,20 @@ public class PWAuthActivity extends AppCompatActivity {
                         showMessage(errorMessage(task.getException()));
                         return;
                     }
-                    FirebaseUser user = auth.getCurrentUser();
-                    String name = (user != null && user.getDisplayName() != null
-                            && !user.getDisplayName().isEmpty())
-                            ? user.getDisplayName() : email;
-                    showMessage(name + "님, 환영합니다");
-                    startActivity(new Intent(this, MainActivity.class)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+                    onSignedIn(auth.getCurrentUser(), email);
                 });
+    }
+
+    /** Greets the user and moves on to the main screen after a successful login. */
+    private void onSignedIn(FirebaseUser user, String fallbackName) {
+        String name = (user != null && user.getDisplayName() != null
+                && !user.getDisplayName().isEmpty())
+                ? user.getDisplayName()
+                : (fallbackName.isEmpty() && user != null && user.getEmail() != null
+                        ? user.getEmail() : fallbackName);
+        showMessage(name + "님, 환영합니다");
+        startActivity(new Intent(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }
 
     private String errorMessage(Exception e) {
