@@ -25,6 +25,7 @@
             android:orientation="horizontal">
 
             <TextView
+                android:id="@+id/tv_place_name"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -34,6 +35,7 @@
                 android:textColor="#1B2410"/>
 
             <TextView
+                android:id="@+id/tv_date"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="오늘"
@@ -42,6 +44,7 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/tv_review"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
@@ -50,6 +53,7 @@
             android:textColor="#5A6648"/>
 
         <TextView
+            android:id="@+id/tv_remaining_time"
             android:layout_width="wrap_content"
             android:layout_height="20dp"
             android:layout_marginTop="4dp"

@@ -15,6 +15,12 @@ import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import com.example.spotmate.HistoryAdapter;
+import com.example.spotmate.VisitHistory;
+import java.util.ArrayList;
+import java.util.List;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -95,6 +101,46 @@ public class MyPageFragment extends Fragment {
                         .setImageURI(Uri.fromFile(imageFile));
             }
         }
+
+        // 방문 기록 RecyclerView 연결
+        RecyclerView rvVisitHistory =
+                view.findViewById(R.id.rv_visit_history);
+
+// 방문 기록 목록 생성
+        List<VisitHistory> historyList = new ArrayList<>();
+
+// 테스트용 더미 데이터
+        historyList.add(new VisitHistory(
+                "카페 온도",
+                "오늘",
+                "비 오는 날 커피 맛집 발견",
+                "지도에 2시간 남음"
+        ));
+
+        historyList.add(new VisitHistory(
+                "성수동 맛집",
+                "어제",
+                "친구와 함께 맛있는 점심",
+                "지도에 5시간 남음"
+        ));
+
+        historyList.add(new VisitHistory(
+                "한강공원",
+                "11.20",
+                "날씨가 정말 좋았어요",
+                "지도에 1일 남음"
+        ));
+
+// 세로 방향으로 목록 표시
+        rvVisitHistory.setLayoutManager(
+                new LinearLayoutManager(requireContext())
+        );
+
+// Adapter 연결
+        HistoryAdapter historyAdapter =
+                new HistoryAdapter(historyList);
+
+        rvVisitHistory.setAdapter(historyAdapter);
 
         // 프로필 수정 버튼
         View editButton = view.findViewById(R.id.btn_edit_profile);

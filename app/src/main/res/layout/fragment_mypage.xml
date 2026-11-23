@@ -182,34 +182,15 @@
                 android:textStyle="bold"
                 android:textColor="#1B2410"/>
 
-            <!-- 방문 기록 카드 -->
-            <LinearLayout
+            <!-- 방문 기록 목록 -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_visit_history"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
                 android:paddingHorizontal="14dp"
-                android:background="@drawable/bg_mypage_card">
-
-                <!-- 방문 기록 1 -->
-                <include layout="@layout/item_history_active"/>
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="#EEF1E3"/>
-
-                <!-- 방문 기록 2 -->
-                <include layout="@layout/item_history_second"/>
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="#EEF1E3"/>
-
-                <!-- 방문 기록 3 -->
-                <include layout="@layout/item_history_third"/>
-
-            </LinearLayout>
+                android:background="@drawable/bg_mypage_card"
+                android:nestedScrollingEnabled="false"
+                android:overScrollMode="never"/>
 
         </LinearLayout>
     </ScrollView>
