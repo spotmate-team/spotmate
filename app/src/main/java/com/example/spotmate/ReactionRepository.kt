@@ -1,5 +1,9 @@
 package com.example.spotmate
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
 // spots/{spotId}/reactions/{docId}
 data class Reaction(
     val spotId: String,
@@ -20,9 +24,10 @@ enum class ToggleResult {
     NOT_LOGGED_IN, // 로그인 안 됨
 }
 
+// Firestore는 저장/조회에 시간이 걸려서 suspend 로
 interface ReactionRepository {
     // 있으면 삭제, 없으면 추가
-    fun toggle(
+    suspend fun toggle(
         spotId: String,
         fromUid: String?,
         toUid: String,
@@ -31,33 +36,39 @@ interface ReactionRepository {
         now: Long = System.currentTimeMillis(),
     ): ToggleResult
 
-    fun myReactions(spotId: String, fromUid: String?): Set<ReactionType>
+    suspend fun myReactions(spotId: String, fromUid: String?): Set<ReactionType>
 
     // 내가 받은 반응 (최신순)
-    fun receivedReactions(toUid: String): List<Reaction>
+    suspend fun receivedReactions(toUid: String): List<Reaction>
 }
 
 // TODO Firestore 연결 전까지 임시로 메모리에 저장
-class FakeReactionRepository : ReactionRepository {
+// delayMillis: 네트워크처럼 느리게 테스트할 때 사용
+class FakeReactionRepository(
+    private val delayMillis: Long = 0,
+) : ReactionRepository {
 
     private val store = mutableMapOf<String, Reaction>()
+    private val mutex = Mutex() // 동시에 눌러도 하나씩 처리
 
-    override fun toggle(
+    override suspend fun toggle(
         spotId: String,
         fromUid: String?,
         toUid: String,
         type: ReactionType,
         expiresAtMillis: Long,
         now: Long,
-    ): ToggleResult {
-        if (fromUid.isNullOrBlank()) return ToggleResult.NOT_LOGGED_IN
-        if (fromUid == toUid) return ToggleResult.MY_SPOT
-        if (now >= expiresAtMillis) return ToggleResult.EXPIRED
+    ): ToggleResult = mutex.withLock {
+        delay(delayMillis)
+
+        if (fromUid.isNullOrBlank()) return@withLock ToggleResult.NOT_LOGGED_IN
+        if (fromUid == toUid) return@withLock ToggleResult.MY_SPOT
+        if (now >= expiresAtMillis) return@withLock ToggleResult.EXPIRED
 
         val reaction = Reaction(spotId, fromUid, toUid, type, createdAt = now)
         val key = "$spotId/${reaction.docId}"
 
-        return if (store.containsKey(key)) {
+        if (store.containsKey(key)) {
             store.remove(key)
             ToggleResult.REMOVED
         } else {
@@ -66,16 +77,17 @@ class FakeReactionRepository : ReactionRepository {
         }
     }
 
-    override fun myReactions(spotId: String, fromUid: String?): Set<ReactionType> {
-        if (fromUid == null) return emptySet()
-        return store.values
+    override suspend fun myReactions(spotId: String, fromUid: String?): Set<ReactionType> = mutex.withLock {
+        if (fromUid == null) return@withLock emptySet()
+        store.values
             .filter { it.spotId == spotId && it.fromUid == fromUid }
             .map { it.type }
             .toSet()
     }
 
-    override fun receivedReactions(toUid: String): List<Reaction> =
+    override suspend fun receivedReactions(toUid: String): List<Reaction> = mutex.withLock {
         store.values
             .filter { it.toUid == toUid }
             .sortedByDescending { it.createdAt }
+    }
 }

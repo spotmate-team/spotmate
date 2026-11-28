@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -131,7 +132,7 @@ fun SpotDetailScreen(
     myUid: String? = "uid_me", // TODO 로그인 붙으면 FirebaseAuth uid로 (로그아웃이면 null)
     myLat: Double = DUMMY_MY_LAT,
     myLng: Double = DUMMY_MY_LNG,
-    repository: ReactionRepository = remember { FakeReactionRepository() },
+    repository: ReactionRepository = remember { FakeReactionRepository(delayMillis = 300) },
     onBack: () -> Unit = {},
     onReactionChanged: (type: ReactionType, selected: Boolean) -> Unit = { _, _ -> },
 ) {
@@ -149,26 +150,45 @@ fun SpotDetailScreen(
     val isMine = myUid != null && spot.authorUid == myUid
     val distance = distanceMeters(myLat, myLng, spot.latitude, spot.longitude)
 
-    var myReactions by remember { mutableStateOf(repository.myReactions(spot.spotId, myUid)) }
+    var myReactions by remember { mutableStateOf(emptySet<ReactionType>()) }
+    var isSaving by remember { mutableStateOf(false) } // 저장 중이면 버튼 막기
     var toastMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    // 들어오면 내가 누른 반응 불러오기
+    LaunchedEffect(spot.spotId, myUid) {
+        myReactions = repository.myReactions(spot.spotId, myUid)
+    }
 
     // 시트 드래그
     var sheetDragY by remember { mutableFloatStateOf(0f) }
 
     fun toggle(type: ReactionType) {
-        val result = repository.toggle(spot.spotId, myUid, spot.authorUid, type, spot.expiresAtMillis)
-        myReactions = repository.myReactions(spot.spotId, myUid)
-        toastMessage = when (result) {
-            ToggleResult.ADDED -> "${spot.authorName}${type.sentMessage}"
-            ToggleResult.REMOVED -> "${type.label} 반응을 취소했어요"
-            ToggleResult.EXPIRED -> "만료된 스팟에는 반응할 수 없어요"
-            ToggleResult.MY_SPOT -> "내 스팟에는 반응할 수 없어요"
-            ToggleResult.NOT_LOGGED_IN -> "로그인 후 반응할 수 있어요"
-        }
-        when (result) {
-            ToggleResult.ADDED -> onReactionChanged(type, true)
-            ToggleResult.REMOVED -> onReactionChanged(type, false)
-            else -> {}
+        if (isSaving) return // 연타 방지
+        scope.launch {
+            isSaving = true
+            try {
+                val result = repository.toggle(spot.spotId, myUid, spot.authorUid, type, spot.expiresAtMillis)
+                myReactions = repository.myReactions(spot.spotId, myUid)
+                toastMessage = when (result) {
+                    ToggleResult.ADDED -> "${spot.authorName}${type.sentMessage}"
+                    ToggleResult.REMOVED -> "${type.label} 반응을 취소했어요"
+                    ToggleResult.EXPIRED -> "만료된 스팟에는 반응할 수 없어요"
+                    ToggleResult.MY_SPOT -> "내 스팟에는 반응할 수 없어요"
+                    ToggleResult.NOT_LOGGED_IN -> "로그인 후 반응할 수 있어요"
+                }
+                when (result) {
+                    ToggleResult.ADDED -> onReactionChanged(type, true)
+                    ToggleResult.REMOVED -> onReactionChanged(type, false)
+                    else -> {}
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toastMessage = "저장에 실패했어요. 다시 시도해 주세요"
+            } finally {
+                isSaving = false
+            }
         }
     }
 
@@ -246,6 +266,7 @@ fun SpotDetailScreen(
                 isMine -> NoticeBar("내 스팟에는 반응할 수 없어요")
                 else -> ReactionButtons(
                     selected = myReactions,
+                    enabled = !isSaving,
                     onClick = { toggle(it) },
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
                 )
@@ -466,6 +487,7 @@ private fun NoticeBar(text: String) {
 @Composable
 private fun ReactionButtons(
     selected: Set<ReactionType>,
+    enabled: Boolean,
     onClick: (ReactionType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -473,6 +495,7 @@ private fun ReactionButtons(
         val goSelected = ReactionType.GO in selected
         Button(
             onClick = { onClick(ReactionType.GO) },
+            enabled = enabled,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(
@@ -493,6 +516,7 @@ private fun ReactionButtons(
                 val isOn = type in selected
                 OutlinedButton(
                     onClick = { onClick(type) },
+                    enabled = enabled,
                     modifier = Modifier.weight(1f).height(46.dp),
                     shape = RoundedCornerShape(50),
                     border = BorderStroke(1.5.dp, SpotGreen),
