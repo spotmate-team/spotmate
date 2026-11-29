@@ -25,6 +25,16 @@
     <string name="signup_have_account">이미 계정이 있나요?</string>
     <string name="signup_nickname_taken">이미 사용 중인 닉네임입니다</string>
 
+    <!-- Nickname setup (Google login, accounts without a nickname) -->
+    <string name="nickname_setup_title">닉네임을 정해주세요</string>
+    <string name="nickname_setup_desc">친구가 나를 찾을 때 쓰는 ID예요</string>
+    <string name="nickname_setup_rule">2~20자의 글자, 숫자, _ 만 사용할 수 있어요</string>
+    <string name="nickname_setup_button">시작하기</string>
+    <string name="nickname_setup_sign_out">다른 계정으로 로그인</string>
+    <string name="nickname_setup_empty">닉네임을 입력하세요</string>
+    <string name="nickname_setup_invalid">닉네임은 2~20자의 글자, 숫자, _ 만 사용할 수 있어요</string>
+    <string name="nickname_setup_failed">닉네임 저장에 실패했습니다. 다시 시도해 주세요</string>
+
     <!-- Friend search -->
     <string name="friend_search_title">친구 추가</string>
     <string name="friend_search_hint">id 검색</string>

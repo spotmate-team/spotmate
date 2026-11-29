@@ -58,6 +58,10 @@
             android:name=".social.FriendRequestActivity"
             android:exported="false" />
         <activity
+            android:name=".login.NicknameSetupActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".login.SignOutActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

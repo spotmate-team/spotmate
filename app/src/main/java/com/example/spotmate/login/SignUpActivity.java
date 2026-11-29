@@ -15,7 +15,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.spotmate.R;
-import com.example.spotmate.social.UserProfile;
+import com.example.spotmate.social.NicknameRepository;
 import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
@@ -23,14 +23,7 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.UserProfileChangeRequest;
-import com.google.firebase.firestore.DocumentReference;
-import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreException;
-
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.Map;
 
 public class SignUpActivity extends AppCompatActivity {
 
@@ -79,8 +72,7 @@ public class SignUpActivity extends AppCompatActivity {
             showMessage("닉네임을 입력하세요");
             return;
         }
-        // The nickname doubles as the friend-search ID, so keep it simple and safe as a Firestore doc id.
-        if (!nickname.matches("[\\p{L}\\p{N}_]{2,20}")) {
+        if (!NicknameRepository.isValid(nickname)) {
             showMessage("닉네임은 2~20자의 글자, 숫자, _ 만 사용할 수 있어요");
             return;
         }
@@ -120,35 +112,13 @@ public class SignUpActivity extends AppCompatActivity {
             goToLogin();
             return;
         }
-        String lower = nickname.toLowerCase(Locale.ROOT);
-        FirebaseFirestore db = FirebaseFirestore.getInstance();
-        DocumentReference nameRef = db.collection("nicknames").document(lower);
-        DocumentReference userRef = db.collection(UserProfile.COLLECTION).document(user.getUid());
-
-        db.runTransaction(tx -> {
-            if (tx.get(nameRef).exists()) {
-                throw new FirebaseFirestoreException("nickname taken",
-                        FirebaseFirestoreException.Code.ALREADY_EXISTS);
-            }
-            Map<String, Object> reservation = new HashMap<>();
-            reservation.put("uid", user.getUid());
-            tx.set(nameRef, reservation);
-
-            Map<String, Object> profile = new HashMap<>();
-            profile.put(UserProfile.FIELD_NICKNAME, nickname);
-            profile.put(UserProfile.FIELD_NICKNAME_LOWER, lower);
-            profile.put("createdAt", FieldValue.serverTimestamp());
-            tx.set(userRef, profile);
-            return null;
-        }).addOnCompleteListener(this, task -> {
+        NicknameRepository.reserve(FirebaseFirestore.getInstance(), user.getUid(), nickname)
+                .addOnCompleteListener(this, task -> {
             if (task.isSuccessful()) {
                 saveNicknameAndFinish(user, nickname);
                 return;
             }
-            Exception e = task.getException();
-            boolean taken = e instanceof FirebaseFirestoreException
-                    && ((FirebaseFirestoreException) e).getCode()
-                    == FirebaseFirestoreException.Code.ALREADY_EXISTS;
+            boolean taken = NicknameRepository.isTaken(task.getException());
             // Roll back the half-finished sign-up so the person can try again.
             user.delete().addOnCompleteListener(this, deleted -> {
                 auth.signOut();
