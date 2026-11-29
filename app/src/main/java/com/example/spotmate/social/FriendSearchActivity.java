@@ -1,5 +1,6 @@
 package com.example.spotmate.social;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -74,7 +75,7 @@ public class FriendSearchActivity extends AppCompatActivity {
 
         findViewById(R.id.back_button).setOnClickListener(v -> finish());
         findViewById(R.id.mail_button).setOnClickListener(v ->
-                Toast.makeText(this, R.string.friend_search_inbox_soon, Toast.LENGTH_SHORT).show());
+                startActivity(new Intent(this, FriendRequestActivity.class)));
 
         editSearch.addTextChangedListener(new TextWatcher() {
             @Override

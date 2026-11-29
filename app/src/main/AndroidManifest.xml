@@ -55,6 +55,9 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".social.FriendRequestActivity"
+            android:exported="false" />
+        <activity
             android:name=".login.SignOutActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

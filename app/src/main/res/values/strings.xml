@@ -33,4 +33,15 @@
     <string name="friend_search_failed">검색에 실패했습니다</string>
     <string name="friend_search_add_soon">친구 신청은 준비 중이에요</string>
     <string name="friend_search_inbox_soon">받은 친구 신청은 준비 중이에요</string>
+
+    <!-- Friend request -->
+    <string name="friend_request_title">친구 신청</string>
+    <string name="friend_request_received">받은 요청</string>
+    <string name="friend_request_sent">보낸 요청</string>
+    <string name="friend_request_accept">수락</string>
+    <string name="friend_request_decline">거절</string>
+    <string name="friend_request_pending">대기 중</string>
+    <string name="friend_request_received_empty">받은 요청이 없어요</string>
+    <string name="friend_request_sent_empty">보낸 요청이 없어요</string>
+    <string name="friend_request_action_soon">수락/거절은 준비 중이에요</string>
 </resources>
