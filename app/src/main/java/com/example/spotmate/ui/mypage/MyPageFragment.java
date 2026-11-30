@@ -21,6 +21,10 @@ import com.example.spotmate.HistoryAdapter;
 import com.example.spotmate.VisitHistory;
 import java.util.ArrayList;
 import java.util.List;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.auth.UserProfileChangeRequest;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -34,10 +38,14 @@ import java.io.IOException;
 import java.io.InputStream;
 
 public class MyPageFragment extends Fragment {
+    private FirebaseFirestore db;
+
+    private FirebaseAuth auth;
 
     private Uri selectedProfileImageUri = null;
 
     private ImageView editProfileImageView;
+
 
     // 갤러리 이미지 선택
     private final ActivityResultLauncher<String> imagePicker =
@@ -67,6 +75,9 @@ public class MyPageFragment extends Fragment {
                 false
         );
 
+        db = FirebaseFirestore.getInstance();
+        auth = FirebaseAuth.getInstance();
+
         // 저장된 프로필 정보 불러오기
         Context context = requireContext();
 
@@ -84,9 +95,27 @@ public class MyPageFragment extends Fragment {
                     .setText(savedNickname);
         }
 
+        // Firebase 로그인 사용자 정보 가져오기
+        if (auth.getCurrentUser() != null) {
+            String firebaseNickname = auth.getCurrentUser().getDisplayName();
+
+            if (firebaseNickname != null && !firebaseNickname.isEmpty()) {
+                ((TextView)view.findViewById(R.id.tv_nickname))
+                        .setText(firebaseNickname);
+            }
+        }
+
+        TextView introductionView =
+                view.findViewById(R.id.tv_introduction);
+
         if (savedIntroduction != null) {
-            ((TextView) view.findViewById(R.id.tv_introduction))
-                    .setText(savedIntroduction);
+            introductionView.setText(savedIntroduction);
+        }
+
+// Firebase 로그인 사용자의 자기소개 불러오기
+        if (auth.getCurrentUser() != null) {
+            String uid = auth.getCurrentUser().getUid();
+            loadIntroduction(uid, introductionView);
         }
 
         // 저장된 프로필 사진 불러오기
@@ -191,7 +220,7 @@ public class MyPageFragment extends Fragment {
                 dialogView.findViewById(R.id.btn_change_photo);
 
         changePhotoButton.setOnClickListener(v ->
-                imagePicker.launch("image/")
+                imagePicker.launch("image/*")
         );
 
         // 기존 닉네임과 자기소개 가져오기
@@ -264,6 +293,28 @@ public class MyPageFragment extends Fragment {
                     .putString("introduction", newIntroduction)
                     .apply();
 
+            // Firebase 로그인 사용자 확인 후 자기소개 서버 저장
+            if (auth.getCurrentUser() != null) {
+                FirebaseUser user = auth.getCurrentUser();
+
+                // 자기소개 Firestore 저장
+                saveIntroduction(user.getUid(), newIntroduction);
+
+                // Firebase 닉네임 갱신
+                UserProfileChangeRequest profileUpdates =
+                        new UserProfileChangeRequest.Builder()
+                                .setDisplayName(newNickname)
+                                .build();
+
+                user.updateProfile(profileUpdates)
+                        .addOnSuccessListener(unused -> {
+                            // 닉네임 갱신 성공
+                        })
+                        .addOnFailureListener(e -> {
+                            e.printStackTrace();
+                        });
+            }
+
             // 선택한 사진이 있다면 내부 저장소에 복사
             if (selectedProfileImageUri != null) {
 
@@ -312,5 +363,46 @@ public class MyPageFragment extends Fragment {
             // 팝업 닫기
             dialog.dismiss();
         });
+    }
+    // 자기소개를 Firestore에 저장
+    private void saveIntroduction(String uid, String introduction) {
+        db.collection("users")
+                .document(uid)
+                .set(
+                        java.util.Collections.singletonMap(
+                                "introduction",
+                                introduction
+                        ),
+                        com.google.firebase.firestore.SetOptions.merge()
+                )
+                .addOnSuccessListener(unused -> {
+                    // 저장 성공
+                })
+                .addOnFailureListener(e -> {
+                    e.printStackTrace();
+                });
+    }
+
+    // Firestore에서 자기소개 불러오기
+    private void loadIntroduction(String uid, TextView introductionView) {
+
+        db.collection("users")
+                .document(uid)
+                .get()
+                .addOnSuccessListener(documentSnapshot -> {
+
+                    if (documentSnapshot.exists()) {
+
+                        String introduction =
+                                documentSnapshot.getString("introduction");
+
+                        if (introduction != null) {
+                            introductionView.setText(introduction);
+                        }
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    e.printStackTrace();
+                });
     }
 }
