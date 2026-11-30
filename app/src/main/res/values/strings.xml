@@ -41,7 +41,12 @@
     <string name="friend_search_prompt">닉네임으로 친구를 찾아보세요</string>
     <string name="friend_search_empty">검색 결과가 없어요</string>
     <string name="friend_search_failed">검색에 실패했습니다</string>
-    <string name="friend_search_add_soon">친구 신청은 준비 중이에요</string>
+    <string name="friend_search_add_button">친구 신청 보내기</string>
+    <string name="friend_search_add_done">친구 신청을 보냈어요</string>
+    <string name="friend_search_add_failed">친구 신청에 실패했습니다</string>
+    <string name="friend_search_add_already_friends">이미 친구예요</string>
+    <string name="friend_search_add_already_requested">이미 친구 신청을 보냈어요</string>
+    <string name="friend_search_add_already_received">상대가 이미 신청을 보냈어요. 받은 요청에서 수락해 주세요</string>
     <string name="friend_search_inbox_soon">받은 친구 신청은 준비 중이에요</string>
 
     <!-- Friend request -->

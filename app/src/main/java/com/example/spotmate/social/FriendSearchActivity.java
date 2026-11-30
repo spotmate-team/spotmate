@@ -68,8 +68,7 @@ public class FriendSearchActivity extends AppCompatActivity {
         resultList = findViewById(R.id.result_list);
         statusText = findViewById(R.id.status_text);
 
-        adapter = new FriendSearchAdapter(user ->
-                Toast.makeText(this, R.string.friend_search_add_soon, Toast.LENGTH_SHORT).show());
+        adapter = new FriendSearchAdapter(this::sendFriendRequest);
         resultList.setLayoutManager(new LinearLayoutManager(this));
         resultList.setAdapter(adapter);
 
@@ -97,6 +96,27 @@ public class FriendSearchActivity extends AppCompatActivity {
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
+    }
+
+    private void sendFriendRequest(UserProfile user) {
+        if (myUid == null) {
+            return;
+        }
+        FriendRequestRepository.send(db, myUid, user.uid, user.nickname)
+                .addOnSuccessListener(unused ->
+                        Toast.makeText(this, R.string.friend_search_add_done, Toast.LENGTH_SHORT).show())
+                .addOnFailureListener(e -> {
+                    String reason = FriendRequestRepository.reasonOf(e);
+                    int message = R.string.friend_search_add_failed;
+                    if (FriendRequestRepository.REASON_ALREADY_FRIENDS.equals(reason)) {
+                        message = R.string.friend_search_add_already_friends;
+                    } else if (FriendRequestRepository.REASON_ALREADY_REQUESTED.equals(reason)) {
+                        message = R.string.friend_search_add_already_requested;
+                    } else if (FriendRequestRepository.REASON_ALREADY_RECEIVED.equals(reason)) {
+                        message = R.string.friend_search_add_already_received;
+                    }
+                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+                });
     }
 
     private void scheduleSearch(String raw) {
