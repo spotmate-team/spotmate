@@ -15,6 +15,7 @@ import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.LinearLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.spotmate.HistoryAdapter;
@@ -175,6 +176,18 @@ public class MyPageFragment extends Fragment {
         View editButton = view.findViewById(R.id.btn_edit_profile);
 
         editButton.setOnClickListener(v -> showEditProfileDialog(view));
+
+        // 친구 수 클릭 시 친구 목록 화면으로 이동
+        LinearLayout friendCountLayout =
+                view.findViewById(R.id.layout_friend_count);
+
+        friendCountLayout.setOnClickListener(v -> {
+            getParentFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.fragment_container, new FriendListFragment())
+                    .addToBackStack(null)
+                    .commit();
+        });
 
         return view;
     }
