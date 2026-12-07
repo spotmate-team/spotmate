@@ -5,6 +5,7 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.google.firebase.firestore.SetOptions;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -54,7 +55,7 @@ public final class NicknameRepository {
             profile.put(UserProfile.FIELD_NICKNAME, nickname);
             profile.put(UserProfile.FIELD_NICKNAME_LOWER, lower);
             profile.put("createdAt", FieldValue.serverTimestamp());
-            tx.set(userRef, profile);
+            tx.set(userRef, profile, SetOptions.merge());
             return null;
         });
     }

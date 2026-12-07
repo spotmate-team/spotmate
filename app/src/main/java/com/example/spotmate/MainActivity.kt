@@ -2,15 +2,11 @@ package com.example.spotmate
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.graphics.Insets
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import com.example.spotmate.login.NicknameSetupActivity
 import com.example.spotmate.login.PWAuthActivity
 import com.example.spotmate.social.UserProfile
+import com.example.spotmate.ui.mypage.MyPageFragment
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
@@ -19,7 +15,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Auto login: Firebase keeps the session, so a non-null user means we are still signed in.
+        // 로그인 상태 확인
         val user = FirebaseAuth.getInstance().currentUser
         if (user == null) {
             startActivity(Intent(this, PWAuthActivity::class.java))
@@ -27,16 +23,20 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // People without a users/{uid} profile (Google login, older accounts) have no nickname yet,
-        // so friend search cannot find them. Ask for one first. If the check fails (e.g. offline),
-        // don't lock anybody out: just show the main screen.
+        // The container must exist right away: after a rotation the fragment is restored before
+        // the profile check below returns.
+        setContentView(R.layout.activity_main)
+
+        // People without a nickname (Google login, older accounts) cannot be found by friend
+        // search, so ask for one first. The profile may exist without it (My Page saves the
+        // introduction there). If the check fails (e.g. offline), don't lock anybody out.
         FirebaseFirestore.getInstance()
             .collection(UserProfile.COLLECTION)
             .document(user.uid)
             .get()
             .addOnSuccessListener { snapshot ->
-                if (snapshot.exists()) {
-                    showMain()
+                if (snapshot.getString(UserProfile.FIELD_NICKNAME) != null) {
+                    showMyPage()
                 } else {
                     startActivity(
                         Intent(this, NicknameSetupActivity::class.java)
@@ -44,25 +44,17 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
             }
-            .addOnFailureListener { showMain() }
+            .addOnFailureListener { showMyPage() }
     }
 
-    private fun showMain() {
-        WindowCompat.enableEdgeToEdge(window)
-        setContentView(R.layout.activity_main)
-
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            val systemBars: Insets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
+    // 최초 실행 시 마이페이지 Fragment 표시
+    private fun showMyPage() {
+        if (isDestroyed || supportFragmentManager.findFragmentById(R.id.fragment_container) != null) {
+            return
         }
-
-        findViewById<View>(R.id.sign_out_button).setOnClickListener {
-            FirebaseAuth.getInstance().signOut()
-            startActivity(
-                Intent(this@MainActivity, PWAuthActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            )
-        }
+        // The result can arrive while the app is in the background.
+        supportFragmentManager.beginTransaction()
+            .replace(R.id.fragment_container, MyPageFragment())
+            .commitAllowingStateLoss()
     }
 }

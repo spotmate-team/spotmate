@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "178902205715",
+    "project_id": "spotmate-e6030",
+    "storage_bucket": "spotmate-e6030.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:178902205715:android:5a47c1a3c63d9916a446e6",
+        "android_client_info": {
+          "package_name": "com.example.spotmate"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "178902205715-0ppru1fqbabteg5e7910uf8c31td454p.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.spotmate",
+            "certificate_hash": "b37cad10e7f3c42ce41f903181e13c31d88df0e0"
+          }
+        },
+        {
+          "client_id": "178902205715-sb5pk2pgjpejb0ot1mlusi7htlrr8efb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.spotmate",
+            "certificate_hash": "6eef088102c7f8e16d47a1153cba2231d08e00d8"
+          }
+        },
+        {
+          "client_id": "178902205715-a906eje3jmhbjgitjj6g7qu7vug8vr9o.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQzXuVkM14HgHv9z7rJD2cBgDHl2_zxnk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "178902205715-a906eje3jmhbjgitjj6g7qu7vug8vr9o.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
