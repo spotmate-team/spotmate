@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -251,12 +252,19 @@ fun SpotDetailScreen(
                 MediaBox(mediaType = spot.mediaType, autoPlay = !isExpired)
                 Spacer(Modifier.height(16.dp))
 
-                Text(spot.comment, fontSize = 15.sp, color = Color(0xFF222222))
-                Spacer(Modifier.height(12.dp))
+                // 한마디 없으면 안 보이게
+                if (spot.comment.isNotBlank()) {
+                    Text(spot.comment, fontSize = 15.sp, color = Color(0xFF222222))
+                    Spacer(Modifier.height(12.dp))
+                }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    spot.tags.forEach { GreenChip("#$it") }
+                // 기분 먼저, 태그 많으면 옆으로 스크롤
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     GreenChip("${spot.mood.emoji} ${spot.mood.label}")
+                    spot.tags.forEach { GreenChip("#$it") }
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -585,4 +593,16 @@ fun SpotDetailMinePreview() {
 @Composable
 fun SpotDetailExpiredPreview() {
     SpotDetailScreen(spot = dummySpot(minutesAgo = 400))
+}
+
+@Preview(name = "한마디 없음 + 태그 많음", showBackground = true, widthDp = 360, heightDp = 780)
+@Composable
+fun SpotDetailNoCommentPreview() {
+    SpotDetailScreen(
+        spot = dummySpot().copy(
+            comment = normalizeComment("   "),
+            mood = moodFromValue("TIRED"),
+            tags = normalizeTags(listOf("#카공하기좋은", "혼밥", "#혼밥", "산책로", "카페", "분위기좋은", "야경")),
+        )
+    )
 }
