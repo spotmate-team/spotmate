@@ -1,16 +1,20 @@
 package com.example.spotmate.social;
 
 import com.google.android.gms.tasks.Task;
+import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Saving friend requests (#20). Accepting and declining them comes later in the same issue.
+ * Friend request data (#20): send, list, accept and decline.
  *
  * <p>Structure: {@code friendRequests/{fromUid}_{toUid}} with {@code fromUid}, {@code fromNickname},
  * {@code toUid}, {@code toNickname}, {@code status} and {@code createdAt}. The id is built from
@@ -20,6 +24,8 @@ public final class FriendRequestRepository {
 
     public static final String COLLECTION = "friendRequests";
     public static final String STATUS_PENDING = "pending";
+    public static final String STATUS_ACCEPTED = "accepted";
+    public static final String STATUS_DECLINED = "declined";
 
     /** Why {@link #send} was refused. Read it from a failed task with {@link #reasonOf}. */
     public static final String REASON_ALREADY_FRIENDS = "already_friends";
@@ -71,6 +77,80 @@ public final class FriendRequestRepository {
             tx.set(outgoing, request);
             return null;
         });
+    }
+
+    /** Requests waiting for my answer, oldest first. */
+    public static Task<List<FriendRequest>> listReceived(FirebaseFirestore db, String myUid) {
+        return listPending(db, myUid, FriendRequest.Direction.RECEIVED);
+    }
+
+    /** Requests I sent that are still waiting, oldest first. */
+    public static Task<List<FriendRequest>> listSent(FirebaseFirestore db, String myUid) {
+        return listPending(db, myUid, FriendRequest.Direction.SENT);
+    }
+
+    /**
+     * Accepts the request {@code fromUid} sent me: creates the friendship on both sides and marks
+     * the request accepted, all at once. Fails if the request is no longer pending.
+     */
+    public static Task<Void> accept(FirebaseFirestore db, String myUid, String fromUid) {
+        DocumentReference ref = db.collection(COLLECTION).document(requestId(fromUid, myUid));
+        DocumentReference myProfile = db.collection(UserProfile.COLLECTION).document(myUid);
+        DocumentReference fromProfile = db.collection(UserProfile.COLLECTION).document(fromUid);
+        return db.runTransaction(tx -> {
+            requirePending(tx.get(ref));
+            // Read the profiles: a nickname may have changed since the request was sent.
+            FriendRepository.add(tx, db,
+                    myUid, tx.get(myProfile).getString(UserProfile.FIELD_NICKNAME),
+                    fromUid, tx.get(fromProfile).getString(UserProfile.FIELD_NICKNAME));
+            tx.update(ref, "status", STATUS_ACCEPTED);
+            return null;
+        });
+    }
+
+    /** Declines the request {@code fromUid} sent me. They may send a new one later. */
+    public static Task<Void> decline(FirebaseFirestore db, String myUid, String fromUid) {
+        DocumentReference ref = db.collection(COLLECTION).document(requestId(fromUid, myUid));
+        return db.runTransaction(tx -> {
+            requirePending(tx.get(ref));
+            tx.update(ref, "status", STATUS_DECLINED);
+            return null;
+        });
+    }
+
+    private static Task<List<FriendRequest>> listPending(FirebaseFirestore db, String myUid,
+                                                         FriendRequest.Direction direction) {
+        boolean received = direction == FriendRequest.Direction.RECEIVED;
+        // Two equality filters need no composite index; ordering in the query would, so sort here.
+        return db.collection(COLLECTION)
+                .whereEqualTo(received ? "toUid" : "fromUid", myUid)
+                .whereEqualTo("status", STATUS_PENDING)
+                .get()
+                .continueWith(task -> {
+                    List<DocumentSnapshot> docs = new ArrayList<>(task.getResult().getDocuments());
+                    docs.sort((a, b) -> createdAt(a).compareTo(createdAt(b)));
+                    List<FriendRequest> requests = new ArrayList<>();
+                    for (DocumentSnapshot doc : docs) {
+                        requests.add(new FriendRequest(
+                                doc.getString(received ? "fromUid" : "toUid"),
+                                doc.getString(received ? "fromNickname" : "toNickname"),
+                                direction));
+                    }
+                    return requests;
+                });
+    }
+
+    private static Timestamp createdAt(DocumentSnapshot doc) {
+        // Estimate a server time that has not arrived yet, so the sort never sees null.
+        return doc.getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
+    }
+
+    private static void requirePending(DocumentSnapshot request)
+            throws FirebaseFirestoreException {
+        if (!isPending(request.getString("status"))) {
+            throw new FirebaseFirestoreException("request is not pending",
+                    FirebaseFirestoreException.Code.FAILED_PRECONDITION);
+        }
     }
 
     /** The {@code REASON_*} a failed {@link #send} was refused for, or null for any other error. */

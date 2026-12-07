@@ -58,5 +58,8 @@
     <string name="friend_request_pending">대기 중</string>
     <string name="friend_request_received_empty">받은 요청이 없어요</string>
     <string name="friend_request_sent_empty">보낸 요청이 없어요</string>
-    <string name="friend_request_action_soon">수락/거절은 준비 중이에요</string>
+    <string name="friend_request_accepted">친구가 되었어요</string>
+    <string name="friend_request_declined">친구 신청을 거절했어요</string>
+    <string name="friend_request_action_failed">처리에 실패했습니다</string>
+    <string name="friend_request_load_failed">친구 신청을 불러오지 못했습니다</string>
 </resources>

@@ -93,6 +93,22 @@ public class FriendSearchActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        updateMailDot();
+    }
+
+    /** The dot on the mail icon shows only while a received request is waiting for an answer. */
+    private void updateMailDot() {
+        if (myUid == null) {
+            return;
+        }
+        FriendRequestRepository.listReceived(db, myUid)
+                .addOnSuccessListener(this, requests -> findViewById(R.id.mail_dot)
+                        .setVisibility(requests.isEmpty() ? View.GONE : View.VISIBLE));
+    }
+
+    @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();

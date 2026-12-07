@@ -13,9 +13,15 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.spotmate.R;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FirebaseFirestore;
 
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Friend requests: the ones I received (accept / decline) and the ones I sent (pending). */
 public class FriendRequestActivity extends AppCompatActivity {
@@ -26,6 +32,11 @@ public class FriendRequestActivity extends AppCompatActivity {
     private RecyclerView sentList;
     private View receivedEmpty;
     private View sentEmpty;
+
+    private FirebaseFirestore db;
+    private String myUid;
+    /** Uids whose request is being accepted or declined right now. */
+    private final Set<String> answering = new HashSet<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,48 +49,71 @@ public class FriendRequestActivity extends AppCompatActivity {
             return insets;
         });
 
+        db = FirebaseFirestore.getInstance();
+        FirebaseUser me = FirebaseAuth.getInstance().getCurrentUser();
+        myUid = me != null ? me.getUid() : null;
+
         receivedList = findViewById(R.id.received_list);
         sentList = findViewById(R.id.sent_list);
         receivedEmpty = findViewById(R.id.received_empty);
         sentEmpty = findViewById(R.id.sent_empty);
 
-        // Accept / decline are saved by the friend request data work (server issue #20).
-        FriendRequestAdapter.OnRequestActionListener soon = new FriendRequestAdapter.OnRequestActionListener() {
+        FriendRequestAdapter.OnRequestActionListener listener = new FriendRequestAdapter.OnRequestActionListener() {
             @Override
             public void onAccept(FriendRequest request) {
-                Toast.makeText(FriendRequestActivity.this,
-                        R.string.friend_request_action_soon, Toast.LENGTH_SHORT).show();
+                answer(request, true);
             }
 
             @Override
             public void onDecline(FriendRequest request) {
-                Toast.makeText(FriendRequestActivity.this,
-                        R.string.friend_request_action_soon, Toast.LENGTH_SHORT).show();
+                answer(request, false);
             }
         };
-        receivedAdapter = new FriendRequestAdapter(soon);
-        sentAdapter = new FriendRequestAdapter(soon);
+        receivedAdapter = new FriendRequestAdapter(listener);
+        sentAdapter = new FriendRequestAdapter(listener);
         receivedList.setLayoutManager(new LinearLayoutManager(this));
         receivedList.setAdapter(receivedAdapter);
         sentList.setLayoutManager(new LinearLayoutManager(this));
         sentList.setAdapter(sentAdapter);
 
         findViewById(R.id.back_button).setOnClickListener(v -> finish());
-
-        showRequests(loadReceived(), loadSent());
     }
 
-    // TODO(#20): replace the sample rows below with the Firestore friend request data.
-    private List<FriendRequest> loadReceived() {
-        List<FriendRequest> list = new ArrayList<>();
-        list.add(new FriendRequest("sample-wonhui", "wonhui", FriendRequest.Direction.RECEIVED));
-        return list;
+    @Override
+    protected void onStart() {
+        super.onStart();
+        loadRequests();
     }
 
-    private List<FriendRequest> loadSent() {
-        List<FriendRequest> list = new ArrayList<>();
-        list.add(new FriendRequest("sample-neon", "neon", FriendRequest.Direction.SENT));
-        return list;
+    private void loadRequests() {
+        if (myUid == null) {
+            return;
+        }
+        Task<List<FriendRequest>> received = FriendRequestRepository.listReceived(db, myUid);
+        Task<List<FriendRequest>> sent = FriendRequestRepository.listSent(db, myUid);
+        Tasks.whenAll(received, sent)
+                .addOnSuccessListener(this, unused ->
+                        showRequests(received.getResult(), sent.getResult()))
+                .addOnFailureListener(this, e -> Toast.makeText(this,
+                        R.string.friend_request_load_failed, Toast.LENGTH_SHORT).show());
+    }
+
+    private void answer(FriendRequest request, boolean accept) {
+        if (myUid == null || !answering.add(request.uid)) {
+            return; // the first tap on this request is still being saved
+        }
+        Task<Void> task = accept
+                ? FriendRequestRepository.accept(db, myUid, request.uid)
+                : FriendRequestRepository.decline(db, myUid, request.uid);
+        task.addOnCompleteListener(this, done -> {
+            answering.remove(request.uid);
+            int message = R.string.friend_request_action_failed;
+            if (done.isSuccessful()) {
+                message = accept ? R.string.friend_request_accepted : R.string.friend_request_declined;
+            }
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+            loadRequests();
+        });
     }
 
     private void showRequests(List<FriendRequest> received, List<FriendRequest> sent) {

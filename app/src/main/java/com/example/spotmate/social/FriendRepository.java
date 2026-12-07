@@ -9,6 +9,7 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.google.firebase.firestore.Transaction;
 import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
@@ -23,7 +24,7 @@ import java.util.Map;
  * {@code createdAt}. A friendship exists on both sides, and both copies are written or deleted in
  * one batch so they never disagree.
  *
- * <p>Accepting a friend request (#20) calls {@link #add}. Access control by friendship (#21) uses
+ * <p>Accepting a friend request (#20) uses {@link #add}. Access control by friendship (#21) uses
  * {@link #isFriend}.
  */
 public final class FriendRepository {
@@ -42,6 +43,13 @@ public final class FriendRepository {
         batch.set(friendsOf(db, myUid).document(friendUid), data(friendNickname));
         batch.set(friendsOf(db, friendUid).document(myUid), data(myNickname));
         return batch.commit();
+    }
+
+    /** Same as {@link #add}, as part of a transaction that also has other work to do. */
+    static void add(Transaction tx, FirebaseFirestore db, String myUid, String myNickname,
+                    String friendUid, String friendNickname) {
+        tx.set(friendsOf(db, myUid).document(friendUid), data(friendNickname));
+        tx.set(friendsOf(db, friendUid).document(myUid), data(myNickname));
     }
 
     /** Ends the friendship on both sides. Does nothing if they were not friends. */

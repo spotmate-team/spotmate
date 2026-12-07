@@ -48,11 +48,13 @@
                 android:src="@drawable/ic_mail" />
 
             <View
+                android:id="@+id/mail_dot"
                 android:layout_width="12dp"
                 android:layout_height="12dp"
                 android:layout_marginStart="27dp"
                 android:layout_marginTop="9dp"
-                android:background="@drawable/bg_notification_dot" />
+                android:background="@drawable/bg_notification_dot"
+                android:visibility="gone" />
         </FrameLayout>
     </FrameLayout>
 
