@@ -173,7 +173,7 @@ public class PWAuthActivity extends AppCompatActivity {
                 : (fallbackName.isEmpty() && user != null && user.getEmail() != null
                         ? user.getEmail() : fallbackName);
         showMessage(name + "님, 환영합니다");
-        startActivity(new Intent(this, MainActivity.class)
+        startActivity(new Intent(this, com.example.spotmate.MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }
 
