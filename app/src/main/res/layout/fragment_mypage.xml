@@ -204,6 +204,7 @@
         android:background="#FFFFFF">
 
         <LinearLayout
+            android:id="@+id/tab_social"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
