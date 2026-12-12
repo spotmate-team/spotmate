@@ -131,8 +131,9 @@ fun dummySpot(
 fun SpotDetailScreen(
     spot: SpotDetail = dummySpot(),
     myUid: String? = "uid_me", // TODO 로그인 붙으면 FirebaseAuth uid로 (로그아웃이면 null)
-    myLat: Double = DUMMY_MY_LAT,
-    myLng: Double = DUMMY_MY_LNG,
+    myLat: Double? = DUMMY_MY_LAT, // 위치 모르면 null
+    myLng: Double? = DUMMY_MY_LNG,
+    distanceFallback: String = "위치 확인 중", // 위치 모를 때 거리 대신 보여줄 말
     repository: ReactionRepository = remember { FakeReactionRepository(delayMillis = 300) },
     onBack: () -> Unit = {},
     onReactionChanged: (type: ReactionType, selected: Boolean) -> Unit = { _, _ -> },
@@ -149,7 +150,11 @@ fun SpotDetailScreen(
     val remainingMillis = (spot.expiresAtMillis - now).coerceAtLeast(0)
     val isExpired = remainingMillis == 0L
     val isMine = myUid != null && spot.authorUid == myUid
-    val distance = distanceMeters(myLat, myLng, spot.latitude, spot.longitude)
+    val distance = if (myLat != null && myLng != null) {
+        distanceMeters(myLat, myLng, spot.latitude, spot.longitude)
+    } else {
+        null
+    }
 
     var myReactions by remember { mutableStateOf(emptySet<ReactionType>()) }
     var isSaving by remember { mutableStateOf(false) } // 저장 중이면 버튼 막기
@@ -246,7 +251,13 @@ fun SpotDetailScreen(
                 }
                 Spacer(Modifier.height(4.dp))
 
-                AuthorRow(spot = spot, distanceMeters = distance, remainingMillis = remainingMillis, now = now)
+                AuthorRow(
+                    spot = spot,
+                    distanceMeters = distance,
+                    distanceFallback = distanceFallback,
+                    remainingMillis = remainingMillis,
+                    now = now,
+                )
                 Spacer(Modifier.height(16.dp))
 
                 MediaBox(mediaType = spot.mediaType, autoPlay = !isExpired)
@@ -347,7 +358,13 @@ private fun MapHeader(mood: Mood, onBack: () -> Unit) {
 }
 
 @Composable
-private fun AuthorRow(spot: SpotDetail, distanceMeters: Int, remainingMillis: Long, now: Long) {
+private fun AuthorRow(
+    spot: SpotDetail,
+    distanceMeters: Int?,
+    distanceFallback: String,
+    remainingMillis: Long,
+    now: Long,
+) {
     val isExpired = remainingMillis == 0L
     Row(verticalAlignment = Alignment.CenterVertically) {
         // 프로필 (임시)
@@ -361,7 +378,7 @@ private fun AuthorRow(spot: SpotDetail, distanceMeters: Int, remainingMillis: Lo
         Column(modifier = Modifier.weight(1f)) {
             Text(spot.authorName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text(
-                "${spot.placeName} · ${formatDistance(distanceMeters)} · ${formatElapsed(now - spot.createdAtMillis)}",
+                "${spot.placeName} · ${distanceMeters?.let { formatDistance(it) } ?: distanceFallback} · ${formatElapsed(now - spot.createdAtMillis)}",
                 fontSize = 13.sp,
                 color = SpotGray
             )
@@ -605,4 +622,10 @@ fun SpotDetailNoCommentPreview() {
             tags = normalizeTags(listOf("#카공하기좋은", "혼밥", "#혼밥", "산책로", "카페", "분위기좋은", "야경")),
         )
     )
+}
+
+@Preview(name = "위치 권한 없음", showBackground = true, widthDp = 360, heightDp = 780)
+@Composable
+fun SpotDetailNoLocationPreview() {
+    SpotDetailScreen(myLat = null, myLng = null, distanceFallback = "위치 권한이 필요해요")
 }

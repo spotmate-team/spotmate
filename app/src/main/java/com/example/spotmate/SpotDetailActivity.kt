@@ -54,6 +54,7 @@ class SpotDetailActivity : ComponentActivity() {
                 SpotDetailRoute(
                     spotId = spotId,
                     myUid = myUid,
+                    myLocation = rememberMyLocation(),
                     spotRepository = remember { FirestoreSpotRepository() },
                     reactionRepository = remember { FirestoreReactionRepository() },
                     onBack = { finish() },
@@ -86,6 +87,7 @@ private sealed interface SpotLoadState {
 fun SpotDetailRoute(
     spotId: String,
     myUid: String?,
+    myLocation: MyLocationState,
     spotRepository: SpotRepository,
     reactionRepository: ReactionRepository,
     onBack: () -> Unit,
@@ -111,6 +113,9 @@ fun SpotDetailRoute(
         is SpotLoadState.Loaded -> SpotDetailScreen(
             spot = s.spot,
             myUid = myUid,
+            myLat = (myLocation as? MyLocationState.Ready)?.latitude,
+            myLng = (myLocation as? MyLocationState.Ready)?.longitude,
+            distanceFallback = myLocation.message(),
             repository = reactionRepository,
             onBack = onBack,
         )
@@ -162,6 +167,7 @@ fun SpotDetailRouteLoadedPreview() {
     SpotDetailRoute(
         spotId = "dummy_spot_1",
         myUid = "uid_me",
+        myLocation = MyLocationState.Ready(DUMMY_MY_LAT, DUMMY_MY_LNG),
         spotRepository = remember { FakeSpotRepository() },
         reactionRepository = remember { FakeReactionRepository(delayMillis = 300) },
         onBack = {},
@@ -174,6 +180,7 @@ fun SpotDetailRouteNotFoundPreview() {
     SpotDetailRoute(
         spotId = "no_such_spot",
         myUid = "uid_me",
+        myLocation = MyLocationState.Loading,
         spotRepository = remember { FakeSpotRepository(emptyMap()) },
         reactionRepository = remember { FakeReactionRepository() },
         onBack = {},
