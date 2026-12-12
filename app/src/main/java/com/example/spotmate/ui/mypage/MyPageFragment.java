@@ -4,7 +4,7 @@ package com.example.spotmate.ui.mypage;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
-import com.example.spotmate.social.FriendSearchActivity;
+import com.example.spotmate.social.SocialActivity;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -180,9 +180,9 @@ public class MyPageFragment extends Fragment {
 
         editButton.setOnClickListener(v -> showEditProfileDialog(view));
 
-        // 하단 소셜 탭: 친구 추가 화면으로 이동
+        // 하단 소셜 탭: 소셜 화면으로 이동
         view.findViewById(R.id.tab_social).setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), FriendSearchActivity.class)));
+                startActivity(new Intent(requireContext(), SocialActivity.class)));
 
         return view;
     }

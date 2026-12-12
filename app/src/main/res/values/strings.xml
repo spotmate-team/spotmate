@@ -62,4 +62,25 @@
     <string name="friend_request_declined">친구 신청을 거절했어요</string>
     <string name="friend_request_action_failed">처리에 실패했습니다</string>
     <string name="friend_request_load_failed">친구 신청을 불러오지 못했습니다</string>
+
+    <!-- Social tab -->
+    <string name="social_title">소셜</string>
+    <string name="social_reactions">받은 반응</string>
+    <string name="social_friends">친구</string>
+    <string name="social_add_friend">더 많은 친구와 함께해요</string>
+    <string name="social_my_page">my page</string>
+    <string name="social_tab_social">소셜</string>
+    <string name="social_tab_home">홈</string>
+    <string name="social_tab_add">추가</string>
+    <string name="social_loading">불러오는 중이에요</string>
+    <string name="social_unknown_user">알 수 없는 사용자</string>
+    <string name="social_reactions_empty">아직 받은 반응이 없어요</string>
+    <string name="social_reactions_failed">받은 반응을 불러오지 못했습니다</string>
+    <string name="social_friends_empty">아직 친구가 없어요</string>
+    <string name="social_friends_failed">친구 목록을 불러오지 못했습니다</string>
+    <string name="social_friend_no_spot">지금 지도에 올라온 스팟이 없어요</string>
+    <string name="social_friend_at_place">%1$s에 있어요</string>
+    <string name="social_friend_has_spot">지도에 스팟을 올렸어요</string>
+    <string name="social_badge_hours">지도 %1$d시간</string>
+    <string name="social_badge_minutes">지도 %1$d분</string>
 </resources>
