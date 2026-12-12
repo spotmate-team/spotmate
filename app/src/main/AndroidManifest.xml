@@ -67,6 +67,17 @@
         <activity
             android:name=".SpotDetailActivity"
             android:exported="false" />
+
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${MAPS_API_KEY}" />
+
+        <activity
+            android:name=".spotmap.SpotMapActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SpotMate.Map"
+            android:windowSoftInputMode="adjustResize" />
+
     </application>
 
 </manifest>

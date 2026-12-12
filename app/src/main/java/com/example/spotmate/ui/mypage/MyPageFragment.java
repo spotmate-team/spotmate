@@ -31,6 +31,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.auth.UserProfileChangeRequest;
+import com.example.spotmate.spotmap.SpotMapActivity;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -197,6 +198,11 @@ public class MyPageFragment extends Fragment {
         // 하단 소셜 탭: 소셜 화면으로 이동
         view.findViewById(R.id.tab_social).setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), SocialActivity.class)));
+
+        // 홈 버튼을 누르면 지도 화면으로 이동
+        view.findViewById(R.id.tab_home).setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), SpotMapActivity.class)));
+
 
         return view;
     }

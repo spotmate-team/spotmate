@@ -31,6 +31,7 @@ import com.google.android.gms.tasks.Task
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.example.spotmate.spotmap.SpotMapActivity
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -79,6 +80,15 @@ class SocialActivity : AppCompatActivity() {
         }
         // This screen is opened from My Page, so going back is going there.
         findViewById<View>(R.id.my_page_button).setOnClickListener { finish() }
+
+        // 홈 버튼을 누르면 지도 화면으로 이동
+        findViewById<View>(R.id.tab_home).setOnClickListener {
+            val intent = Intent(this, SpotMapActivity::class.java)
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            startActivity(intent)
+            finish()
+        }
     }
 
     override fun onStart() {
