@@ -54,6 +54,10 @@ dependencies {
     implementation(libs.material)
     implementation("com.google.android.gms:play-services-location:21.3.0")
 
+    implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
+
     // RecyclerView
     implementation("androidx.recyclerview:recyclerview:1.4.0")
 
