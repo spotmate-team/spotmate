@@ -52,6 +52,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.material)
+    implementation("com.google.android.gms:play-services-location:21.3.0")
 
     // RecyclerView
     implementation("androidx.recyclerview:recyclerview:1.4.0")
