@@ -47,6 +47,9 @@
             android:name=".login.SignOutActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".SpotDetailActivity"
+            android:exported="false" />
     </application>
 
 </manifest>
