@@ -4,7 +4,7 @@ package com.example.spotmate.ui.mypage;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
-import com.example.spotmate.social.FriendSearchActivity;
+import com.example.spotmate.social.SocialActivity;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -19,6 +19,8 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 import com.example.spotmate.social.NicknameRepository;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.spotmate.HistoryAdapter;
@@ -180,9 +182,21 @@ public class MyPageFragment extends Fragment {
 
         editButton.setOnClickListener(v -> showEditProfileDialog(view));
 
-        // 하단 소셜 탭: 친구 추가 화면으로 이동
+        // 상태바에 가려지지 않게 위쪽 여백 추가
+        ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
+            int top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+            v.setPadding(v.getPaddingLeft(), top, v.getPaddingRight(), v.getPaddingBottom());
+            return insets;
+        });
+        view.post(() -> ViewCompat.requestApplyInsets(view));
+
+        // 뒤로가기: 소셜 화면으로 이동
+        view.findViewById(R.id.btn_back).setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), SocialActivity.class)));
+
+        // 하단 소셜 탭: 소셜 화면으로 이동
         view.findViewById(R.id.tab_social).setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), FriendSearchActivity.class)));
+                startActivity(new Intent(requireContext(), SocialActivity.class)));
 
         return view;
     }
