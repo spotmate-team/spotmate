@@ -16,4 +16,5 @@
     <color name="ink">#FF1B2410</color>
     <color name="ink_sub">#FF5A6648</color>
     <color name="border">#FFC9D3AE</color>
+    <color name="map_bg">#FFEEF1E3</color>
 </resources>

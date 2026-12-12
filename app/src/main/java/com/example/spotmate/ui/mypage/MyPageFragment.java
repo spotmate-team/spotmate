@@ -3,6 +3,8 @@ package com.example.spotmate.ui.mypage;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.content.Intent;
+import com.example.spotmate.social.FriendSearchActivity;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -15,6 +17,8 @@ import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
+import com.example.spotmate.social.NicknameRepository;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.spotmate.HistoryAdapter;
@@ -176,6 +180,10 @@ public class MyPageFragment extends Fragment {
 
         editButton.setOnClickListener(v -> showEditProfileDialog(view));
 
+        // 하단 소셜 탭: 친구 추가 화면으로 이동
+        view.findViewById(R.id.tab_social).setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), FriendSearchActivity.class)));
+
         return view;
     }
 
@@ -268,9 +276,19 @@ public class MyPageFragment extends Fragment {
 
         saveButton.setOnClickListener(v -> {
 
-            // 수정한 닉네임과 자기소개 가져오기
-            String newNickname = nicknameInput.getText().toString();
+            // 수정한 닉네임 가져오기
+            String newNickname = nicknameInput.getText().toString().trim();
+            FirebaseUser me = auth.getCurrentUser();
+            boolean valid = NicknameRepository.isValid(newNickname);
 
+            if (!valid && !newNickname.equals(currentNickname)) {
+                showToast(R.string.nickname_setup_invalid);
+                return;
+            }
+
+            Runnable saveProfile = () -> {
+
+            // 수정한 자기소개 가져오기
             String newIntroduction =
                     introductionInput.getText().toString();
 
@@ -362,8 +380,36 @@ public class MyPageFragment extends Fragment {
 
             // 팝업 닫기
             dialog.dismiss();
+            };
+
+            if (me == null || !valid) {
+                saveProfile.run();
+                return;
+            }
+
+            // 친구 검색에 쓰는 닉네임(users, nicknames)을 먼저 바꾸고, 성공하면 나머지를 저장
+            saveButton.setEnabled(false);
+            NicknameRepository.change(db, me.getUid(), newNickname)
+                    .addOnCompleteListener(task -> {
+                        if (!isAdded()) {
+                            return;
+                        }
+                        if (task.isSuccessful()) {
+                            saveProfile.run();
+                            return;
+                        }
+                        saveButton.setEnabled(true);
+                        showToast(NicknameRepository.isTaken(task.getException())
+                                ? R.string.signup_nickname_taken
+                                : R.string.nickname_setup_failed);
+                    });
         });
     }
+
+    private void showToast(int message) {
+        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+    }
+
     // 자기소개를 Firestore에 저장
     private void saveIntroduction(String uid, String introduction) {
         db.collection("users")
