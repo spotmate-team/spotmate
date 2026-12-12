@@ -103,6 +103,50 @@ service cloud.firestore {
           && !exists(/databases/$(database)/documents/users/$(data.fromUid)/friends/$(data.toUid));
     }
 
+    // 스팟: 로그인한 사용자는 읽을 수 있고, 쓰기는 작성자만.
+    // (친구에게만 보이는 공개 범위는 아직 정해지지 않았습니다.)
+    match /spots/{spotId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.authorUid == request.auth.uid;
+      allow update: if isMe(resource.data.authorUid)
+          && request.resource.data.authorUid == resource.data.authorUid;
+      allow delete: if isMe(resource.data.authorUid);
+
+      // 반응: spots/{spotId}/reactions/{누른 사람 uid}_{type}
+      match /reactions/{reactionId} {
+        // 누르기 전에는 아직 없는 문서를 확인하므로, 문서 id의 uid로 판단.
+        allow get: if signedIn()
+            && (resource == null
+                ? reactionId.split('_')[0] == request.auth.uid
+                : isMyReaction());
+        allow create: if signedIn() && validReaction(spotId, reactionId);
+        allow delete: if isMe(resource.data.fromUid);
+      }
+    }
+
+    // 반응 목록 조회: 내가 누른 반응(스팟별)과 내가 받은 반응(전체 스팟 모아 보기)
+    match /{path=**}/reactions/{reactionId} {
+      allow list: if signedIn() && isMyReaction();
+    }
+
+    function isMyReaction() {
+      return resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid;
+    }
+
+    function validReaction(spotId, reactionId) {
+      let data = request.resource.data;
+      let spot = /databases/$(database)/documents/spots/$(spotId);
+      return data.keys().hasOnly(['spotId', 'fromUid', 'toUid', 'type', 'createdAt'])
+          && data.spotId == spotId
+          && data.fromUid == request.auth.uid
+          && data.toUid != request.auth.uid
+          && data.type in ['go', 'poke', 'curious']
+          && reactionId == data.fromUid + '_' + data.type
+          // 스팟 문서가 있으면 받는 사람은 그 작성자여야 함 (테스트용 더미 스팟은 문서가 없음)
+          && (!exists(spot) || get(spot).data.authorUid == data.toUid);
+    }
+
     // 수업 실습용 저장/불러오기 테스트 화면 (CloudFirestoreActivity)
     match /messages/memo {
       allow read, write: if signedIn();
