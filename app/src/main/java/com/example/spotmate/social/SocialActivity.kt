@@ -19,6 +19,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.spotmate.FirestoreReactionRepository
+import com.example.spotmate.MainActivity
 import com.example.spotmate.R
 import com.example.spotmate.Reaction
 import com.example.spotmate.ReactionType
@@ -78,14 +79,28 @@ class SocialActivity : AppCompatActivity() {
         findViewById<View>(R.id.add_friend_button).setOnClickListener {
             startActivity(Intent(this, FriendSearchActivity::class.java))
         }
-        // This screen is opened from My Page, so going back is going there.
-        findViewById<View>(R.id.my_page_button).setOnClickListener { finish() }
-
+        // 마이페이지로 이동
+        findViewById<View>(R.id.my_page_button).setOnClickListener {
+            startActivity(Intent(this, MainActivity::class.java))
+        }
         // 홈 버튼을 누르면 지도 화면으로 이동
         findViewById<View>(R.id.tab_home).setOnClickListener {
             val intent = Intent(this, SpotMapActivity::class.java)
             intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            startActivity(intent)
+            finish()
+        }
+
+        // 추가(+) 버튼을 누르면 지도 화면으로 이동하면서 추가 패널 열기
+        findViewById<View>(R.id.tab_add).setOnClickListener {
+            val intent = Intent(this, SpotMapActivity::class.java).apply {
+                putExtra("openAddPanel", true)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            }
             startActivity(intent)
             finish()
         }

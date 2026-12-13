@@ -3,6 +3,7 @@ package com.example.spotmate.ui.mypage;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -19,6 +20,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.spotmate.HistoryAdapter;
 import com.example.spotmate.VisitHistory;
+import com.example.spotmate.social.SocialActivity;
+import com.example.spotmate.spotmap.SpotMapActivity;
 import java.util.ArrayList;
 import java.util.List;
 import com.google.firebase.auth.FirebaseAuth;
@@ -175,6 +178,32 @@ public class MyPageFragment extends Fragment {
         View editButton = view.findViewById(R.id.btn_edit_profile);
 
         editButton.setOnClickListener(v -> showEditProfileDialog(view));
+
+        // 뒤로가기 버튼: 소셜 화면으로 이동
+        view.findViewById(R.id.btn_back).setOnClickListener(v -> {
+            startActivity(new Intent(requireContext(), SocialActivity.class));
+            requireActivity().finish();
+        });
+
+// 하단 소셜 탭
+        view.findViewById(R.id.tab_social).setOnClickListener(v -> {
+            startActivity(new Intent(requireContext(), SocialActivity.class));
+            requireActivity().finish();
+        });
+
+// 하단 홈 탭
+        view.findViewById(R.id.tab_home).setOnClickListener(v -> {
+            startActivity(new Intent(requireContext(), SpotMapActivity.class));
+            requireActivity().finish();
+        });
+
+// 하단 추가 탭
+        view.findViewById(R.id.tab_add).setOnClickListener(v -> {
+            Intent intent = new Intent(requireContext(), SpotMapActivity.class);
+            intent.putExtra("openAddPanel", true);
+            startActivity(intent);
+            requireActivity().finish();
+        });
 
         return view;
     }

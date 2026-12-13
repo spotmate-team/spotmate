@@ -157,6 +157,11 @@ public class SpotMapActivity extends AppCompatActivity implements OnMapReadyCall
 
         setupSearch();
 
+        // 소셜 화면에서 추가(+) 탭을 눌러 이동한 경우
+        if (getIntent().getBooleanExtra("openAddPanel", false)) {
+            openAddSpot();
+        }
+
     }
 
     @Override protected void onResume() {
