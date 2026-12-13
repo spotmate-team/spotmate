@@ -12,6 +12,7 @@ object SpotFields {
     const val LONGITUDE = "longitude"
     const val CREATED_AT = "createdAt"
     const val MEDIA_TYPE = "mediaType" // "photo" / "video"
+    const val MEDIA_URL = "mediaUrl"   // Storage 다운로드 주소
     const val COMMENT = "comment"
     const val MOOD = "mood"            // "GOOD" 등
     const val TAGS = "tags"
@@ -36,6 +37,7 @@ fun spotFromMap(spotId: String, data: Map<String, Any?>?): SpotDetail? {
         longitude = longitude,
         createdAtMillis = createdAt,
         mediaType = mediaTypeFromValue(data[SpotFields.MEDIA_TYPE] as? String),
+        mediaUrl = (data[SpotFields.MEDIA_URL] as? String)?.trim().orEmpty(),
         comment = normalizeComment(data[SpotFields.COMMENT] as? String),
         mood = moodFromValue(data[SpotFields.MOOD] as? String),
         tags = normalizeTags((data[SpotFields.TAGS] as? List<*>)?.filterIsInstance<String>()),
@@ -51,6 +53,7 @@ fun spotToMap(spot: SpotDetail): Map<String, Any> = mapOf(
     SpotFields.LONGITUDE to spot.longitude,
     SpotFields.CREATED_AT to spot.createdAtMillis,
     SpotFields.MEDIA_TYPE to mediaTypeToValue(spot.mediaType),
+    SpotFields.MEDIA_URL to spot.mediaUrl,
     SpotFields.COMMENT to spot.comment,
     SpotFields.MOOD to moodToValue(spot.mood),
     SpotFields.TAGS to spot.tags,
@@ -62,7 +65,6 @@ fun mediaTypeFromValue(value: String?): MediaType =
 fun mediaTypeToValue(type: MediaType): String = type.name.lowercase()
 
 // 숫자(밀리초)나 Date로 와도 밀리초로
-// TODO Firebase 붙으면 Timestamp(toDate())도 처리
 private fun toMillis(value: Any?): Long? = when (value) {
     is Number -> value.toLong()
     is Date -> value.time

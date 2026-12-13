@@ -4,4 +4,13 @@
         <item name="colorPrimaryDark">#456A0B</item>
         <item name="colorAccent">#456A0B</item>
     </style>
+
+    <!-- 지도 및 스팟 등록 화면 전용 테마 -->
+    <style name="Theme.SpotMate.Map" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">#456A0B</item>
+        <item name="colorPrimaryDark">#456A0B</item>
+        <item name="colorAccent">#456A0B</item>
+        <item name="colorSecondary">#E0EAC2</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+    </style>
 </resources>

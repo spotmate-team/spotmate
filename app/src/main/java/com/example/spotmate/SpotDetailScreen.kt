@@ -21,16 +21,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -45,11 +48,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import coil.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -77,6 +89,7 @@ data class SpotDetail(
     val longitude: Double,
     val createdAtMillis: Long,
     val mediaType: MediaType,
+    val mediaUrl: String = "", // Storage 주소 (없으면 빈 칸)
     val comment: String, // 150자 이내
     val mood: Mood,
     val tags: List<String>,
@@ -131,8 +144,9 @@ fun dummySpot(
 fun SpotDetailScreen(
     spot: SpotDetail = dummySpot(),
     myUid: String? = "uid_me", // TODO 로그인 붙으면 FirebaseAuth uid로 (로그아웃이면 null)
-    myLat: Double = DUMMY_MY_LAT,
-    myLng: Double = DUMMY_MY_LNG,
+    myLat: Double? = DUMMY_MY_LAT, // 위치 모르면 null
+    myLng: Double? = DUMMY_MY_LNG,
+    distanceFallback: String = "위치 확인 중", // 위치 모를 때 거리 대신 보여줄 말
     repository: ReactionRepository = remember { FakeReactionRepository(delayMillis = 300) },
     onBack: () -> Unit = {},
     onReactionChanged: (type: ReactionType, selected: Boolean) -> Unit = { _, _ -> },
@@ -149,7 +163,11 @@ fun SpotDetailScreen(
     val remainingMillis = (spot.expiresAtMillis - now).coerceAtLeast(0)
     val isExpired = remainingMillis == 0L
     val isMine = myUid != null && spot.authorUid == myUid
-    val distance = distanceMeters(myLat, myLng, spot.latitude, spot.longitude)
+    val distance = if (myLat != null && myLng != null) {
+        distanceMeters(myLat, myLng, spot.latitude, spot.longitude)
+    } else {
+        null
+    }
 
     var myReactions by remember { mutableStateOf(emptySet<ReactionType>()) }
     var isSaving by remember { mutableStateOf(false) } // 저장 중이면 버튼 막기
@@ -246,10 +264,16 @@ fun SpotDetailScreen(
                 }
                 Spacer(Modifier.height(4.dp))
 
-                AuthorRow(spot = spot, distanceMeters = distance, remainingMillis = remainingMillis, now = now)
+                AuthorRow(
+                    spot = spot,
+                    distanceMeters = distance,
+                    distanceFallback = distanceFallback,
+                    remainingMillis = remainingMillis,
+                    now = now,
+                )
                 Spacer(Modifier.height(16.dp))
 
-                MediaBox(mediaType = spot.mediaType, autoPlay = !isExpired)
+                MediaBox(mediaType = spot.mediaType, mediaUrl = spot.mediaUrl, autoPlay = !isExpired)
                 Spacer(Modifier.height(16.dp))
 
                 // 한마디 없으면 안 보이게
@@ -306,6 +330,7 @@ private fun MapHeader(mood: Mood, onBack: () -> Unit) {
     ) {
         Box(
             modifier = Modifier
+                .statusBarsPadding()
                 .padding(16.dp)
                 .size(40.dp)
                 .clip(CircleShape)
@@ -347,7 +372,13 @@ private fun MapHeader(mood: Mood, onBack: () -> Unit) {
 }
 
 @Composable
-private fun AuthorRow(spot: SpotDetail, distanceMeters: Int, remainingMillis: Long, now: Long) {
+private fun AuthorRow(
+    spot: SpotDetail,
+    distanceMeters: Int?,
+    distanceFallback: String,
+    remainingMillis: Long,
+    now: Long,
+) {
     val isExpired = remainingMillis == 0L
     Row(verticalAlignment = Alignment.CenterVertically) {
         // 프로필 (임시)
@@ -361,7 +392,7 @@ private fun AuthorRow(spot: SpotDetail, distanceMeters: Int, remainingMillis: Lo
         Column(modifier = Modifier.weight(1f)) {
             Text(spot.authorName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text(
-                "${spot.placeName} · ${formatDistance(distanceMeters)} · ${formatElapsed(now - spot.createdAtMillis)}",
+                "${spot.placeName} · ${distanceMeters?.let { formatDistance(it) } ?: distanceFallback} · ${formatElapsed(now - spot.createdAtMillis)}",
                 fontSize = 13.sp,
                 color = SpotGray
             )
@@ -382,9 +413,143 @@ private fun AuthorRow(spot: SpotDetail, distanceMeters: Int, remainingMillis: Lo
     }
 }
 
-// TODO 사진은 Coil, 영상은 ExoPlayer로 바꾸기
+// 사진 / 3초 영상
+// mediaUrl 있으면 실제 파일(Coil, ExoPlayer), 없으면 임시 화면
 @Composable
-private fun MediaBox(mediaType: MediaType, autoPlay: Boolean = true) {
+private fun MediaBox(mediaType: MediaType, mediaUrl: String, autoPlay: Boolean = true) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(4f / 3f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF6B5B4B)),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            mediaUrl.isBlank() -> PlaceholderMedia(mediaType, autoPlay)
+            mediaType == MediaType.PHOTO -> PhotoMedia(mediaUrl)
+            else -> VideoMedia(mediaUrl, autoPlay)
+        }
+    }
+}
+
+@Composable
+private fun PhotoMedia(url: String) {
+    SubcomposeAsyncImage(
+        model = url,
+        contentDescription = "스팟 사진",
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+        loading = {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+            }
+        },
+        error = {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("사진을 불러오지 못했어요", color = Color.White, fontSize = 14.sp)
+            }
+        },
+    )
+}
+
+// 들어오면 한 번 자동재생, 3초에서 멈춤, 누르면 처음부터 다시
+@Composable
+private fun VideoMedia(url: String, autoPlay: Boolean) {
+    val context = LocalContext.current
+    val player = remember(url) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(url))
+            volume = 0f
+            prepare()
+            playWhenReady = autoPlay
+        }
+    }
+    var isPlaying by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    var progress by remember { mutableFloatStateOf(0f) }
+
+    // 화면 나가면 플레이어 정리
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                isLoading = state == Player.STATE_BUFFERING || state == Player.STATE_IDLE
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                failed = true
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+
+    // 진행바 갱신 + 3초 넘으면 멈추기
+    LaunchedEffect(player) {
+        while (true) {
+            val duration = player.duration.takeIf { it > 0 } ?: VIDEO_MAX_MILLIS.toLong()
+            val limit = minOf(duration, VIDEO_MAX_MILLIS.toLong())
+            val position = player.currentPosition
+            progress = (position.toFloat() / limit).coerceIn(0f, 1f)
+            if (player.isPlaying && position >= VIDEO_MAX_MILLIS) player.pause()
+            delay(50)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(enabled = !failed) {
+                player.seekTo(0)
+                player.play()
+            }
+    ) {
+        if (failed) {
+            Text(
+                "영상을 불러오지 못했어요",
+                color = Color.White,
+                fontSize = 14.sp,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        } else {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        useController = false
+                        this.player = player
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        VideoBadge(Modifier.align(Alignment.TopStart))
+
+        when {
+            failed -> {}
+            isLoading && !isPlaying -> CircularProgressIndicator(
+                color = Color.White,
+                strokeWidth = 2.dp,
+                modifier = Modifier.align(Alignment.Center).size(28.dp)
+            )
+            !isPlaying -> PlayButton(Modifier.align(Alignment.Center))
+        }
+
+        ProgressBar(progress, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+// mediaUrl 없을 때 (테스트/미리보기용)
+@Composable
+private fun PlaceholderMedia(mediaType: MediaType, autoPlay: Boolean) {
     val progress = remember { Animatable(0f) }
     var isPlaying by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -406,25 +571,13 @@ private fun MediaBox(mediaType: MediaType, autoPlay: Boolean = true) {
 
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(4f / 3f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF6B5B4B))
+            .fillMaxSize()
             .clickable(enabled = mediaType == MediaType.VIDEO) { play() },
         contentAlignment = Alignment.Center
     ) {
         when (mediaType) {
             MediaType.VIDEO -> {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(12.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0x99000000))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text("3초 영상", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
+                VideoBadge(Modifier.align(Alignment.TopStart))
                 Box(
                     modifier = Modifier
                         .size(52.dp)
@@ -440,28 +593,58 @@ private fun MediaBox(mediaType: MediaType, autoPlay: Boolean = true) {
                         fontWeight = FontWeight.Bold
                     )
                 }
-                // 진행바
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(12.dp)
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Color(0x55FFFFFF))
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(progress.value)
-                            .height(3.dp)
-                            .background(Color.White)
-                    )
-                }
+                ProgressBar(progress.value, Modifier.align(Alignment.BottomCenter))
             }
             MediaType.PHOTO -> {
                 Text("📷 사진", color = Color.White, fontSize = 18.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun VideoBadge(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .padding(12.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color(0x99000000))
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Text("3초 영상", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun PlayButton(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .background(Color(0x66000000)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("▶", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+// 진행바
+@Composable
+private fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .padding(12.dp)
+            .fillMaxWidth()
+            .height(3.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(Color(0x55FFFFFF))
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(progress)
+                .height(3.dp)
+                .background(Color.White)
+        )
     }
 }
 
@@ -605,4 +788,10 @@ fun SpotDetailNoCommentPreview() {
             tags = normalizeTags(listOf("#카공하기좋은", "혼밥", "#혼밥", "산책로", "카페", "분위기좋은", "야경")),
         )
     )
+}
+
+@Preview(name = "위치 권한 없음", showBackground = true, widthDp = 360, heightDp = 780)
+@Composable
+fun SpotDetailNoLocationPreview() {
+    SpotDetailScreen(myLat = null, myLng = null, distanceFallback = "위치 권한이 필요해요")
 }
