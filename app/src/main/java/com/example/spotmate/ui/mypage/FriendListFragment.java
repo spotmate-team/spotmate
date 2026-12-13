@@ -5,6 +5,12 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import android.widget.EditText;
+import android.text.Editable;
+import android.text.TextWatcher;
+import com.example.spotmate.social.FriendRepository;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.FirebaseFirestore;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -47,16 +53,59 @@ public class FriendListFragment extends Fragment {
                 new LinearLayoutManager(requireContext())
         );
 
-        // 테스트용 친구 데이터
-        List<Friend> friendList = new ArrayList<>();
+        // 닉네임 검색창
+        EditText searchInput = view.findViewById(R.id.et_friend_search);
 
-        friendList.add(new Friend("test1", "ab_8", "친구1", null));
-        friendList.add(new Friend("test2", "abc0", "친구2", null));
-        friendList.add(new Friend("test3", "abcd", "친구3", null));
-        friendList.add(new Friend("test4", "abcd123", "친구4", null));
+        // 실제 친구 목록
+        List<com.example.spotmate.ui.mypage.Friend> friendList = new ArrayList<>();
 
         FriendAdapter adapter = new FriendAdapter(friendList);
         recyclerView.setAdapter(adapter);
+
+        // 검색어 입력 시 닉네임 필터링
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                adapter.filter(s.toString());
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {}
+        });
+
+        // 로그인한 사용자 확인
+        FirebaseAuth auth = FirebaseAuth.getInstance();
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+
+        if (auth.getCurrentUser() != null) {
+            String uid = auth.getCurrentUser().getUid();
+
+            FriendRepository.list(db, uid)
+                    .addOnSuccessListener(socialFriends -> {
+                        friendList.clear();
+
+                        for (com.example.spotmate.social.Friend friend : socialFriends) {
+                            friendList.add(new com.example.spotmate.ui.mypage.Friend(
+                                    friend.uid,
+                                    friend.uid,
+                                    friend.nickname != null ? friend.nickname : "이름 없음",
+                                    null
+                            ));
+                        }
+
+                        adapter.setFriends(friendList);
+                    })
+                    .addOnFailureListener(e -> {
+                        android.util.Log.e(
+                                "FriendListFragment",
+                                "친구 목록 조회 실패",
+                                e
+                        );
+                    });
+        }
 
         return view;
     }

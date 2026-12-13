@@ -16,6 +16,8 @@ import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.LinearLayout;
+import android.util.Log;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.spotmate.HistoryAdapter;
@@ -24,8 +26,13 @@ import com.example.spotmate.social.SocialActivity;
 import com.example.spotmate.spotmap.SpotMapActivity;
 import java.util.ArrayList;
 import java.util.List;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+
+import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.auth.UserProfileChangeRequest;
 
@@ -34,11 +41,13 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.fragment.app.Fragment;
 
 import com.example.spotmate.R;
+import com.example.spotmate.ui.mypage.FriendListFragment;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Locale;
 
 public class MyPageFragment extends Fragment {
     private FirebaseFirestore db;
@@ -137,42 +146,95 @@ public class MyPageFragment extends Fragment {
         // 방문 기록 RecyclerView 연결
         RecyclerView rvVisitHistory =
                 view.findViewById(R.id.rv_visit_history);
+        TextView tvEmptyHistory = view.findViewById(R.id.tv_empty_history);
 
 // 방문 기록 목록 생성
         List<VisitHistory> historyList = new ArrayList<>();
 
-// 테스트용 더미 데이터
-        historyList.add(new VisitHistory(
-                "카페 온도",
-                "오늘",
-                "비 오는 날 커피 맛집 발견",
-                "지도에 2시간 남음"
-        ));
-
-        historyList.add(new VisitHistory(
-                "성수동 맛집",
-                "어제",
-                "친구와 함께 맛있는 점심",
-                "지도에 5시간 남음"
-        ));
-
-        historyList.add(new VisitHistory(
-                "한강공원",
-                "11.20",
-                "날씨가 정말 좋았어요",
-                "지도에 1일 남음"
-        ));
-
-// 세로 방향으로 목록 표시
         rvVisitHistory.setLayoutManager(
                 new LinearLayoutManager(requireContext())
         );
 
-// Adapter 연결
-        HistoryAdapter historyAdapter =
-                new HistoryAdapter(historyList);
-
+        HistoryAdapter historyAdapter = new HistoryAdapter(historyList);
         rvVisitHistory.setAdapter(historyAdapter);
+
+// 현재 로그인한 사용자 확인
+        if (auth.getCurrentUser() != null) {
+            String uid = auth.getCurrentUser().getUid();
+
+            db.collection("spots")
+                    .whereEqualTo("authorUid", uid)
+                    .get()
+                    .addOnSuccessListener(querySnapshot -> {
+                        historyList.clear();
+
+                        // 조회된 장소들을 방문 기록으로 변환
+                        for (DocumentSnapshot document : querySnapshot.getDocuments()) {
+                            String placeName = document.getString("placeName");
+                            String review = document.getString("comment");
+                            Timestamp createdAt = document.getTimestamp("createdAt");
+
+                            // 실제 장소 정보가 없는 문서는 방문 기록에서 제외
+                            if (createdAt == null || placeName == null || placeName.trim().isEmpty()) {
+                                continue;
+                            }
+
+                            long createdAtMillis = createdAt.toDate().getTime();
+                            long expiresAtMillis = createdAtMillis + (6 * 60 * 60 * 1000L);
+
+                            String date = new SimpleDateFormat(
+                                    "MM.dd", Locale.KOREAN
+                            ).format(createdAt.toDate());
+
+                            String remainingTime = "";
+
+                            long remainingMillis = expiresAtMillis - System.currentTimeMillis();
+
+                            if (remainingMillis > 0) {
+                                long remainingMinutes = (remainingMillis + 59999) / 60000;
+                                long hours = remainingMinutes / 60;
+                                long minutes = remainingMinutes % 60;
+
+                                remainingTime = hours > 0
+                                        ? "지도에 " + hours + "시간 " + minutes + "분 남음"
+                                        : "지도에 " + minutes + "분 남음";
+                            }
+
+                            historyList.add(new VisitHistory(
+                                    placeName != null ? placeName : "이름 없는 장소",
+                                    date,
+                                    review != null ? review : "",
+                                    remainingTime
+                            ));
+                        }
+
+                        if (historyList.isEmpty()) {
+                            tvEmptyHistory.setVisibility(View.VISIBLE);
+                            rvVisitHistory.setVisibility(View.GONE);
+                        } else {
+                            tvEmptyHistory.setVisibility(View.GONE);
+                            rvVisitHistory.setVisibility(View.VISIBLE);
+                        }
+
+                        // 최신 등록 장소가 위로 오도록 정렬
+                        historyList.sort((a, b) -> 0); // 다음 단계에서 정렬 방식 보완
+                        historyAdapter.notifyDataSetChanged();
+                    })
+                    .addOnFailureListener(e ->
+                            Log.e("MyPageFragment", "방문 기록 조회 실패", e)
+                    );
+        }
+
+        // 친구 수 클릭 시 친구 목록으로 이동
+        View layoutFriendCount = view.findViewById(R.id.layout_friend_count);
+
+        layoutFriendCount.setOnClickListener(v -> {
+            requireActivity().getSupportFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.fragment_container, new FriendListFragment())
+                    .addToBackStack(null)
+                    .commit();
+        });
 
         // 프로필 수정 버튼
         View editButton = view.findViewById(R.id.btn_edit_profile);
