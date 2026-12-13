@@ -4,7 +4,6 @@ package com.example.spotmate.ui.mypage;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
-import com.example.spotmate.social.SocialActivity;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -17,32 +16,38 @@ import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.Toast;
-import com.example.spotmate.social.NicknameRepository;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
+import android.widget.LinearLayout;
+import android.util.Log;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.spotmate.HistoryAdapter;
 import com.example.spotmate.VisitHistory;
+import com.example.spotmate.social.SocialActivity;
+import com.example.spotmate.spotmap.SpotMapActivity;
 import java.util.ArrayList;
 import java.util.List;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+
+import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.auth.UserProfileChangeRequest;
-import com.example.spotmate.spotmap.SpotMapActivity;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.fragment.app.Fragment;
 
 import com.example.spotmate.R;
+import com.example.spotmate.ui.mypage.FriendListFragment;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Locale;
 
 public class MyPageFragment extends Fragment {
     private FirebaseFirestore db;
@@ -141,68 +146,126 @@ public class MyPageFragment extends Fragment {
         // 방문 기록 RecyclerView 연결
         RecyclerView rvVisitHistory =
                 view.findViewById(R.id.rv_visit_history);
+        TextView tvEmptyHistory = view.findViewById(R.id.tv_empty_history);
 
 // 방문 기록 목록 생성
         List<VisitHistory> historyList = new ArrayList<>();
 
-// 테스트용 더미 데이터
-        historyList.add(new VisitHistory(
-                "카페 온도",
-                "오늘",
-                "비 오는 날 커피 맛집 발견",
-                "지도에 2시간 남음"
-        ));
-
-        historyList.add(new VisitHistory(
-                "성수동 맛집",
-                "어제",
-                "친구와 함께 맛있는 점심",
-                "지도에 5시간 남음"
-        ));
-
-        historyList.add(new VisitHistory(
-                "한강공원",
-                "11.20",
-                "날씨가 정말 좋았어요",
-                "지도에 1일 남음"
-        ));
-
-// 세로 방향으로 목록 표시
         rvVisitHistory.setLayoutManager(
                 new LinearLayoutManager(requireContext())
         );
 
-// Adapter 연결
-        HistoryAdapter historyAdapter =
-                new HistoryAdapter(historyList);
-
+        HistoryAdapter historyAdapter = new HistoryAdapter(historyList);
         rvVisitHistory.setAdapter(historyAdapter);
+
+// 현재 로그인한 사용자 확인
+        if (auth.getCurrentUser() != null) {
+            String uid = auth.getCurrentUser().getUid();
+
+            db.collection("spots")
+                    .whereEqualTo("authorUid", uid)
+                    .get()
+                    .addOnSuccessListener(querySnapshot -> {
+                        historyList.clear();
+
+                        // 조회된 장소들을 방문 기록으로 변환
+                        for (DocumentSnapshot document : querySnapshot.getDocuments()) {
+                            String placeName = document.getString("placeName");
+                            String review = document.getString("comment");
+                            Timestamp createdAt = document.getTimestamp("createdAt");
+
+                            // 실제 장소 정보가 없는 문서는 방문 기록에서 제외
+                            if (createdAt == null || placeName == null || placeName.trim().isEmpty()) {
+                                continue;
+                            }
+
+                            long createdAtMillis = createdAt.toDate().getTime();
+                            long expiresAtMillis = createdAtMillis + (6 * 60 * 60 * 1000L);
+
+                            String date = new SimpleDateFormat(
+                                    "MM.dd", Locale.KOREAN
+                            ).format(createdAt.toDate());
+
+                            String remainingTime = "";
+
+                            long remainingMillis = expiresAtMillis - System.currentTimeMillis();
+
+                            if (remainingMillis > 0) {
+                                long remainingMinutes = (remainingMillis + 59999) / 60000;
+                                long hours = remainingMinutes / 60;
+                                long minutes = remainingMinutes % 60;
+
+                                remainingTime = hours > 0
+                                        ? "지도에 " + hours + "시간 " + minutes + "분 남음"
+                                        : "지도에 " + minutes + "분 남음";
+                            }
+
+                            historyList.add(new VisitHistory(
+                                    placeName != null ? placeName : "이름 없는 장소",
+                                    date,
+                                    review != null ? review : "",
+                                    remainingTime
+                            ));
+                        }
+
+                        if (historyList.isEmpty()) {
+                            tvEmptyHistory.setVisibility(View.VISIBLE);
+                            rvVisitHistory.setVisibility(View.GONE);
+                        } else {
+                            tvEmptyHistory.setVisibility(View.GONE);
+                            rvVisitHistory.setVisibility(View.VISIBLE);
+                        }
+
+                        // 최신 등록 장소가 위로 오도록 정렬
+                        historyList.sort((a, b) -> 0); // 다음 단계에서 정렬 방식 보완
+                        historyAdapter.notifyDataSetChanged();
+                    })
+                    .addOnFailureListener(e ->
+                            Log.e("MyPageFragment", "방문 기록 조회 실패", e)
+                    );
+        }
+
+        // 친구 수 클릭 시 친구 목록으로 이동
+        View layoutFriendCount = view.findViewById(R.id.layout_friend_count);
+
+        layoutFriendCount.setOnClickListener(v -> {
+            requireActivity().getSupportFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.fragment_container, new FriendListFragment())
+                    .addToBackStack(null)
+                    .commit();
+        });
 
         // 프로필 수정 버튼
         View editButton = view.findViewById(R.id.btn_edit_profile);
 
         editButton.setOnClickListener(v -> showEditProfileDialog(view));
 
-        // 상태바에 가려지지 않게 위쪽 여백 추가
-        ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
-            int top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
-            v.setPadding(v.getPaddingLeft(), top, v.getPaddingRight(), v.getPaddingBottom());
-            return insets;
+        // 뒤로가기 버튼: 소셜 화면으로 이동
+        view.findViewById(R.id.btn_back).setOnClickListener(v -> {
+            startActivity(new Intent(requireContext(), SocialActivity.class));
+            requireActivity().finish();
         });
-        view.post(() -> ViewCompat.requestApplyInsets(view));
 
-        // 뒤로가기: 소셜 화면으로 이동
-        view.findViewById(R.id.btn_back).setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), SocialActivity.class)));
+// 하단 소셜 탭
+        view.findViewById(R.id.tab_social).setOnClickListener(v -> {
+            startActivity(new Intent(requireContext(), SocialActivity.class));
+            requireActivity().finish();
+        });
 
-        // 하단 소셜 탭: 소셜 화면으로 이동
-        view.findViewById(R.id.tab_social).setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), SocialActivity.class)));
+// 하단 홈 탭
+        view.findViewById(R.id.tab_home).setOnClickListener(v -> {
+            startActivity(new Intent(requireContext(), SpotMapActivity.class));
+            requireActivity().finish();
+        });
 
-        // 홈 버튼을 누르면 지도 화면으로 이동
-        view.findViewById(R.id.tab_home).setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), SpotMapActivity.class)));
-
+// 하단 추가 탭
+        view.findViewById(R.id.tab_add).setOnClickListener(v -> {
+            Intent intent = new Intent(requireContext(), SpotMapActivity.class);
+            intent.putExtra("openAddPanel", true);
+            startActivity(intent);
+            requireActivity().finish();
+        });
 
         return view;
     }
@@ -296,19 +359,9 @@ public class MyPageFragment extends Fragment {
 
         saveButton.setOnClickListener(v -> {
 
-            // 수정한 닉네임 가져오기
-            String newNickname = nicknameInput.getText().toString().trim();
-            FirebaseUser me = auth.getCurrentUser();
-            boolean valid = NicknameRepository.isValid(newNickname);
+            // 수정한 닉네임과 자기소개 가져오기
+            String newNickname = nicknameInput.getText().toString();
 
-            if (!valid && !newNickname.equals(currentNickname)) {
-                showToast(R.string.nickname_setup_invalid);
-                return;
-            }
-
-            Runnable saveProfile = () -> {
-
-            // 수정한 자기소개 가져오기
             String newIntroduction =
                     introductionInput.getText().toString();
 
@@ -400,36 +453,8 @@ public class MyPageFragment extends Fragment {
 
             // 팝업 닫기
             dialog.dismiss();
-            };
-
-            if (me == null || !valid) {
-                saveProfile.run();
-                return;
-            }
-
-            // 친구 검색에 쓰는 닉네임(users, nicknames)을 먼저 바꾸고, 성공하면 나머지를 저장
-            saveButton.setEnabled(false);
-            NicknameRepository.change(db, me.getUid(), newNickname)
-                    .addOnCompleteListener(task -> {
-                        if (!isAdded()) {
-                            return;
-                        }
-                        if (task.isSuccessful()) {
-                            saveProfile.run();
-                            return;
-                        }
-                        saveButton.setEnabled(true);
-                        showToast(NicknameRepository.isTaken(task.getException())
-                                ? R.string.signup_nickname_taken
-                                : R.string.nickname_setup_failed);
-                    });
         });
     }
-
-    private void showToast(int message) {
-        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
-    }
-
     // 자기소개를 Firestore에 저장
     private void saveIntroduction(String uid, String introduction) {
         db.collection("users")
