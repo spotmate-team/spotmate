@@ -55,16 +55,21 @@ public class FriendAdapter
         return friendList.size();
     }
 
+
     // 친구 목록 갱신
     public void setFriends(List<Friend> friends) {
+        // 기존 목록과 별도로 복사본 생성
+        List<Friend> newFriends = new ArrayList<>(friends);
+
         allFriendList.clear();
-        allFriendList.addAll(friends);
+        allFriendList.addAll(newFriends);
 
         friendList.clear();
-        friendList.addAll(friends);
+        friendList.addAll(newFriends);
 
         notifyDataSetChanged();
     }
+
 
     // 닉네임 검색
     public void filter(String keyword) {
