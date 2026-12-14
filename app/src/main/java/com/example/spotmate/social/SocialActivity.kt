@@ -68,18 +68,29 @@ class SocialActivity : AppCompatActivity() {
         WindowCompat.enableEdgeToEdge(window)
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
         setContentView(R.layout.activity_social)
+        WindowCompat.enableEdgeToEdge(window)
+        window.navigationBarColor = android.graphics.Color.WHITE
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+
+        WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightNavigationBars = true
+        WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightNavigationBars = true
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(bars.left, bars.top, bars.right, 0)
-            // The white tab bar reaches the bottom edge, behind the navigation bar.
-            findViewById<View>(R.id.tab_bar).setPadding(0, 0, 0, bars.bottom)
+
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+
             insets
+
         }
 
         findViewById<View>(R.id.add_friend_button).setOnClickListener {
             startActivity(Intent(this, FriendSearchActivity::class.java))
         }
-        // 마이페이지로 이동
+
         // 마이페이지로 이동
         findViewById<View>(R.id.my_page_button).setOnClickListener {
             val intent = Intent(this, MainActivity::class.java)

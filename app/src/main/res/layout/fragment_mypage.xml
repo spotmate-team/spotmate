@@ -208,91 +208,74 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- 하단 탭바 -->
+    <!-- 하단 탭바 + 하단 흰색 여백 -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="76dp"
-        android:orientation="horizontal"
-        android:gravity="center"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
         android:background="#FFFFFF">
 
+        <!-- 하단 탭바 -->
         <LinearLayout
-            android:id="@+id/tab_social"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
+            android:id="@+id/tab_bar"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:orientation="horizontal"
             android:gravity="center"
-            android:orientation="vertical">
+            android:background="@drawable/bg_nav"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp"
+            android:elevation="12dp">
 
-            <ImageView
-                android:layout_width="56dp"
-                android:layout_height="32dp"
-                android:gravity="center"
-                android:padding="6dp"
-                android:src="@drawable/ic_tab_social"
-                android:scaleType="fitCenter"
-                android:background="@drawable/bg_tab_selected"
-                android:contentDescription="소셜"/>
-
+            <!-- 소셜 -->
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:id="@+id/tab_social"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
                 android:text="소셜"
-                android:textSize="12sp"
+                android:textColor="#456B16"
                 android:textStyle="bold"
-                android:textColor="#456A0B"/>
-        </LinearLayout>
+                android:textSize="12sp"
+                android:drawableTop="@drawable/ic_social_ui"
+                android:drawablePadding="2dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="5dp"
+                android:background="@drawable/bg_nav_selected" />
 
-        <LinearLayout
-            android:id="@+id/tab_home"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageView
-                android:layout_width="56dp"
-                android:layout_height="32dp"
-                android:gravity="center"
-                android:padding="6dp"
-                android:src="@drawable/ic_tab_home"
-                android:scaleType="fitCenter"
-                android:contentDescription="홈"/>
-
+            <!-- 홈 -->
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:id="@+id/tab_home"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
                 android:text="홈"
+                android:textColor="#666666"
                 android:textSize="12sp"
-                android:textColor="#5A6648"/>
-        </LinearLayout>
+                android:drawableTop="@drawable/ic_home_ui"
+                android:drawablePadding="2dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="5dp" />
 
-        <LinearLayout
-            android:id="@+id/tab_add"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageView
-                android:layout_width="56dp"
-                android:layout_height="32dp"
-                android:gravity="center"
-                android:padding="6dp"
-                android:src="@drawable/ic_tab_add"
-                android:scaleType="fitCenter"
-                android:contentDescription="추가"/>
-
+            <!-- 추가 -->
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:id="@+id/tab_add"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
                 android:text="추가"
+                android:textColor="#666666"
                 android:textSize="12sp"
-                android:textColor="#5A6648"/>
+                android:drawableTop="@drawable/ic_add_ui"
+                android:drawablePadding="2dp"
+                android:paddingTop="7dp"
+                android:paddingBottom="5dp" />
+
         </LinearLayout>
 
     </LinearLayout>
 
-</LinearLayout>
+    </LinearLayout>
