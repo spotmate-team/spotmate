@@ -7,6 +7,7 @@ import com.example.spotmate.login.NicknameSetupActivity
 import com.example.spotmate.login.PWAuthActivity
 import com.example.spotmate.social.UserProfile
 import com.example.spotmate.ui.mypage.MyPageFragment
+import com.example.spotmate.spotmap.SpotMapActivity
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
@@ -36,7 +37,11 @@ class MainActivity : AppCompatActivity() {
             .get()
             .addOnSuccessListener { snapshot ->
                 if (snapshot.getString(UserProfile.FIELD_NICKNAME) != null) {
-                    showMyPage()
+                    if (intent.getBooleanExtra("show_mypage", false)) {
+                        showMyPage()
+                    } else {
+                        showHome()
+                    }
                 } else {
                     startActivity(
                         Intent(this, NicknameSetupActivity::class.java)
@@ -44,17 +49,30 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
             }
-            .addOnFailureListener { showMyPage() }
+            .addOnFailureListener {
+                if (intent.getBooleanExtra("show_mypage", false)) {
+                    showMyPage()
+                } else {
+                    showHome()
+                }
+            }
     }
 
     // 최초 실행 시 마이페이지 Fragment 표시
+    private fun showHome() {
+        if (isDestroyed) return
+
+        startActivity(Intent(this, SpotMapActivity::class.java))
+        finish()
+    }
+
     private fun showMyPage() {
-        if (isDestroyed || supportFragmentManager.findFragmentById(R.id.fragment_container) != null) {
-            return
-        }
-        // The result can arrive while the app is in the background.
+        if (isDestroyed) return
+
+        setContentView(R.layout.activity_main)
+
         supportFragmentManager.beginTransaction()
             .replace(R.id.fragment_container, MyPageFragment())
-            .commitAllowingStateLoss()
+            .commit()
     }
 }
