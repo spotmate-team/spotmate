@@ -104,7 +104,8 @@ public class FriendListFragment extends Fragment {
                                 "친구 목록 조회 실패",
                                 e
                         );
-                    });
+                    }
+                    );
         }
 
         return view;
