@@ -88,7 +88,7 @@
                             android:id="@+id/tv_post_count"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="3"
+                            android:text="0"
                             android:textSize="22sp"
                             android:textStyle="bold"
                             android:textColor="#1B2410"/>
@@ -113,7 +113,7 @@
                             android:id="@+id/tv_friend_count"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="2"
+                            android:text="0"
                             android:textSize="22sp"
                             android:textStyle="bold"
                             android:textColor="#1B2410"/>
