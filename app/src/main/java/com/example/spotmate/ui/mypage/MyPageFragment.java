@@ -1,4 +1,3 @@
-
 package com.example.spotmate.ui.mypage;
 
 import android.app.Dialog;
@@ -16,51 +15,55 @@ import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.LinearLayout;
 import android.util.Log;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
+import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+
 import com.example.spotmate.HistoryAdapter;
 import com.example.spotmate.VisitHistory;
+import com.example.spotmate.R;
 import com.example.spotmate.social.SocialActivity;
 import com.example.spotmate.spotmap.SpotMapActivity;
-import java.util.ArrayList;
-import java.util.List;
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.UserProfileChangeRequest;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.auth.UserProfileChangeRequest;
-
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.fragment.app.Fragment;
-
-import com.example.spotmate.R;
-import com.example.spotmate.ui.mypage.FriendListFragment;
+import com.google.firebase.firestore.SetOptions;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
 import java.util.Locale;
+import java.util.Collections;
+
+import androidx.credentials.ClearCredentialStateRequest;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.exceptions.ClearCredentialException;
+import androidx.core.content.ContextCompat;
 
 public class MyPageFragment extends Fragment {
     private FirebaseFirestore db;
-
     private FirebaseAuth auth;
 
     private Uri selectedProfileImageUri = null;
 
+    // 마이페이지와 편집 팝업의 프로필 이미지
+    private ImageView profileImageView;
     private ImageView editProfileImageView;
-
 
     // 갤러리 이미지 선택
     private final ActivityResultLauncher<String> imagePicker =
@@ -70,8 +73,14 @@ public class MyPageFragment extends Fragment {
                         if (uri != null) {
                             selectedProfileImageUri = uri;
 
+                            // 편집 팝업 이미지 즉시 갱신
                             if (editProfileImageView != null) {
                                 editProfileImageView.setImageURI(uri);
+                            }
+
+                            // 마이페이지 프로필 이미지도 즉시 갱신
+                            if (profileImageView != null) {
+                                profileImageView.setImageURI(uri);
                             }
                         }
                     }
@@ -93,9 +102,12 @@ public class MyPageFragment extends Fragment {
         db = FirebaseFirestore.getInstance();
         auth = FirebaseAuth.getInstance();
 
-        // 저장된 프로필 정보 불러오기
+        // 마이페이지 프로필 이미지 연결
+        profileImageView = view.findViewById(R.id.iv_profile);
+
         Context context = requireContext();
 
+        // 저장된 프로필 정보 불러오기
         android.content.SharedPreferences prefs =
                 context.getSharedPreferences(
                         "spotmate_profile",
@@ -105,24 +117,24 @@ public class MyPageFragment extends Fragment {
         String savedNickname = prefs.getString("nickname", null);
         String savedIntroduction = prefs.getString("introduction", null);
 
+        TextView nicknameView = view.findViewById(R.id.tv_nickname);
+
         if (savedNickname != null) {
-            ((TextView) view.findViewById(R.id.tv_nickname))
-                    .setText(savedNickname);
+            nicknameView.setText(savedNickname);
         }
 
         // Firebase 로그인 사용자 정보 가져오기
         if (auth.getCurrentUser() != null) {
+
             FirebaseUser user = auth.getCurrentUser();
             String uid = user.getUid();
 
             String firebaseNickname = user.getDisplayName();
 
             if (firebaseNickname != null && !firebaseNickname.isEmpty()) {
-                ((TextView)view.findViewById(R.id.tv_nickname))
-                        .setText(firebaseNickname);
+                nicknameView.setText(firebaseNickname);
             }
 
-            // 게시글 수와 친구 수 조회
             TextView tvPostCount = view.findViewById(R.id.tv_post_count);
             TextView tvFriendCount = view.findViewById(R.id.tv_friend_count);
 
@@ -137,7 +149,7 @@ public class MyPageFragment extends Fragment {
             introductionView.setText(savedIntroduction);
         }
 
-// Firebase 로그인 사용자의 자기소개 불러오기
+        // Firebase 로그인 사용자의 자기소개 불러오기
         if (auth.getCurrentUser() != null) {
             String uid = auth.getCurrentUser().getUid();
             loadIntroduction(uid, introductionView);
@@ -148,20 +160,21 @@ public class MyPageFragment extends Fragment {
                 prefs.getString("profile_image_path", null);
 
         if (savedImagePath != null) {
+
             File imageFile = new File(savedImagePath);
 
             if (imageFile.exists()) {
-                ((ImageView) view.findViewById(R.id.iv_profile))
-                        .setImageURI(Uri.fromFile(imageFile));
+                profileImageView.setImageURI(Uri.fromFile(imageFile));
             }
         }
 
         // 방문 기록 RecyclerView 연결
         RecyclerView rvVisitHistory =
                 view.findViewById(R.id.rv_visit_history);
-        TextView tvEmptyHistory = view.findViewById(R.id.tv_empty_history);
 
-// 방문 기록 목록 생성
+        TextView tvEmptyHistory =
+                view.findViewById(R.id.tv_empty_history);
+
         List<VisitHistory> historyList = new ArrayList<>();
 
         rvVisitHistory.setLayoutManager(
@@ -171,47 +184,60 @@ public class MyPageFragment extends Fragment {
         HistoryAdapter historyAdapter = new HistoryAdapter(historyList);
         rvVisitHistory.setAdapter(historyAdapter);
 
-// 현재 로그인한 사용자 확인
+        // 현재 로그인한 사용자 확인
         if (auth.getCurrentUser() != null) {
+
             String uid = auth.getCurrentUser().getUid();
 
             db.collection("spots")
                     .whereEqualTo("authorUid", uid)
                     .get()
                     .addOnSuccessListener(querySnapshot -> {
+
                         historyList.clear();
 
-                        // 조회된 장소들을 방문 기록으로 변환
                         for (DocumentSnapshot document : querySnapshot.getDocuments()) {
+
                             String placeName = document.getString("placeName");
                             String review = document.getString("comment");
-                            // 스팟 저장 시 createdAt은 숫자(밀리초)로 저장되므로 Timestamp와 숫자 둘 다 처리
+
                             Object createdAtValue = document.get("createdAt");
                             Long createdAtMillisOrNull = null;
+
                             if (createdAtValue instanceof Timestamp) {
-                                createdAtMillisOrNull = ((Timestamp) createdAtValue).toDate().getTime();
+                                createdAtMillisOrNull =
+                                        ((Timestamp) createdAtValue).toDate().getTime();
+
                             } else if (createdAtValue instanceof Number) {
-                                createdAtMillisOrNull = ((Number) createdAtValue).longValue();
+                                createdAtMillisOrNull =
+                                        ((Number) createdAtValue).longValue();
                             }
 
-                            // 실제 장소 정보가 없는 문서는 방문 기록에서 제외
-                            if (createdAtMillisOrNull == null || placeName == null || placeName.trim().isEmpty()) {
+                            if (createdAtMillisOrNull == null
+                                    || placeName == null
+                                    || placeName.trim().isEmpty()) {
                                 continue;
                             }
 
                             long createdAtMillis = createdAtMillisOrNull;
-                            long expiresAtMillis = createdAtMillis + (6 * 60 * 60 * 1000L);
+                            long expiresAtMillis =
+                                    createdAtMillis + (6 * 60 * 60 * 1000L);
 
                             String date = new SimpleDateFormat(
-                                    "MM.dd", Locale.KOREAN
+                                    "MM.dd",
+                                    Locale.KOREAN
                             ).format(new Date(createdAtMillis));
 
                             String remainingTime = "";
 
-                            long remainingMillis = expiresAtMillis - System.currentTimeMillis();
+                            long remainingMillis =
+                                    expiresAtMillis - System.currentTimeMillis();
 
                             if (remainingMillis > 0) {
-                                long remainingMinutes = (remainingMillis + 59999) / 60000;
+
+                                long remainingMinutes =
+                                        (remainingMillis + 59999) / 60000;
+
                                 long hours = remainingMinutes / 60;
                                 long minutes = remainingMinutes % 60;
 
@@ -221,7 +247,7 @@ public class MyPageFragment extends Fragment {
                             }
 
                             historyList.add(new VisitHistory(
-                                    placeName != null ? placeName : "이름 없는 장소",
+                                    placeName,
                                     date,
                                     review != null ? review : "",
                                     remainingTime
@@ -236,8 +262,6 @@ public class MyPageFragment extends Fragment {
                             rvVisitHistory.setVisibility(View.VISIBLE);
                         }
 
-                        // 최신 등록 장소가 위로 오도록 정렬
-                        historyList.sort((a, b) -> 0); // 다음 단계에서 정렬 방식 보완
                         historyAdapter.notifyDataSetChanged();
                     })
                     .addOnFailureListener(e ->
@@ -246,7 +270,8 @@ public class MyPageFragment extends Fragment {
         }
 
         // 친구 수 클릭 시 친구 목록으로 이동
-        View layoutFriendCount = view.findViewById(R.id.layout_friend_count);
+        View layoutFriendCount =
+                view.findViewById(R.id.layout_friend_count);
 
         layoutFriendCount.setOnClickListener(v -> {
             requireActivity().getSupportFragmentManager()
@@ -261,33 +286,34 @@ public class MyPageFragment extends Fragment {
 
         editButton.setOnClickListener(v -> showEditProfileDialog(view));
 
-        // 뒤로가기 버튼: 소셜 화면으로 이동
+        // 뒤로가기 버튼
         view.findViewById(R.id.btn_back).setOnClickListener(v -> {
             startActivity(new Intent(requireContext(), SocialActivity.class));
             requireActivity().finish();
         });
 
-        // 로그아웃: 확인 후 Firebase·구글 로그인 상태를 지우고 로그인 화면으로 이동
+        // 로그아웃
         view.findViewById(R.id.btn_logout).setOnClickListener(v ->
-                new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                new AlertDialog.Builder(requireContext())
                         .setMessage("로그아웃할까요?")
                         .setNegativeButton("취소", null)
                         .setPositiveButton("로그아웃", (d, which) -> logout())
-                        .show());
+                        .show()
+        );
 
-// 하단 소셜 탭
+        // 하단 소셜 탭
         view.findViewById(R.id.tab_social).setOnClickListener(v -> {
             startActivity(new Intent(requireContext(), SocialActivity.class));
             requireActivity().finish();
         });
 
-// 하단 홈 탭
+        // 하단 홈 탭
         view.findViewById(R.id.tab_home).setOnClickListener(v -> {
             startActivity(new Intent(requireContext(), SpotMapActivity.class));
             requireActivity().finish();
         });
 
-// 하단 추가 탭
+        // 하단 추가 탭
         view.findViewById(R.id.tab_add).setOnClickListener(v -> {
             Intent intent = new Intent(requireContext(), SpotMapActivity.class);
             intent.putExtra("openAddPanel", true);
@@ -327,6 +353,7 @@ public class MyPageFragment extends Fragment {
                 prefs.getString("profile_image_path", null);
 
         if (savedImagePath != null) {
+
             File imageFile = new File(savedImagePath);
 
             if (imageFile.exists()) {
@@ -387,7 +414,6 @@ public class MyPageFragment extends Fragment {
 
         saveButton.setOnClickListener(v -> {
 
-            // 수정한 닉네임과 자기소개 가져오기
             String newNickname = nicknameInput.getText().toString();
 
             String newIntroduction =
@@ -412,26 +438,20 @@ public class MyPageFragment extends Fragment {
                     .putString("introduction", newIntroduction)
                     .apply();
 
-            // Firebase 로그인 사용자 확인 후 자기소개 서버 저장
+            // Firebase 로그인 사용자 확인
             if (auth.getCurrentUser() != null) {
+
                 FirebaseUser user = auth.getCurrentUser();
 
-                // 자기소개 Firestore 저장
                 saveIntroduction(user.getUid(), newIntroduction);
 
-                // Firebase 닉네임 갱신
                 UserProfileChangeRequest profileUpdates =
                         new UserProfileChangeRequest.Builder()
                                 .setDisplayName(newNickname)
                                 .build();
 
                 user.updateProfile(profileUpdates)
-                        .addOnSuccessListener(unused -> {
-                            // 닉네임 갱신 성공
-                        })
-                        .addOnFailureListener(e -> {
-                            e.printStackTrace();
-                        });
+                        .addOnFailureListener(Throwable::printStackTrace);
             }
 
             // 선택한 사진이 있다면 내부 저장소에 복사
@@ -452,6 +472,7 @@ public class MyPageFragment extends Fragment {
                 ) {
 
                     if (inputStream != null) {
+
                         byte[] buffer = new byte[8192];
                         int length;
 
@@ -461,10 +482,9 @@ public class MyPageFragment extends Fragment {
                     }
 
                 } catch (IOException e) {
-                    e.printStackTrace();
+                    Log.e("MyPageFragment", "프로필 사진 저장 실패", e);
                 }
 
-                // 사진 경로 저장
                 if (imageFile.exists() && imageFile.length() > 0) {
 
                     savePrefs.edit()
@@ -474,32 +494,27 @@ public class MyPageFragment extends Fragment {
                             )
                             .apply();
 
-                    ((ImageView) mainView.findViewById(R.id.iv_profile))
-                            .setImageURI(Uri.fromFile(imageFile));
+                    // 저장된 이미지로 마이페이지 갱신
+                    profileImageView.setImageURI(Uri.fromFile(imageFile));
                 }
             }
 
-            // 팝업 닫기
             dialog.dismiss();
         });
     }
+
     // 자기소개를 Firestore에 저장
     private void saveIntroduction(String uid, String introduction) {
+
         db.collection("users")
                 .document(uid)
                 .set(
-                        java.util.Collections.singletonMap(
-                                "introduction",
-                                introduction
-                        ),
-                        com.google.firebase.firestore.SetOptions.merge()
+                        Collections.singletonMap("introduction", introduction),
+                        SetOptions.merge()
                 )
                 .addOnSuccessListener(unused -> {
-                    // 저장 성공
                 })
-                .addOnFailureListener(e -> {
-                    e.printStackTrace();
-                });
+                .addOnFailureListener(Throwable::printStackTrace);
     }
 
     // Firestore에서 자기소개 불러오기
@@ -520,40 +535,51 @@ public class MyPageFragment extends Fragment {
                         }
                     }
                 })
-                .addOnFailureListener(e -> {
-                    e.printStackTrace();
-                });
+                .addOnFailureListener(Throwable::printStackTrace);
     }
 
-    // 로그아웃: 구글 계정 선택 상태까지 지워야 다음 로그인 때 계정을 다시 고를 수 있음
+    // 로그아웃
     private void logout() {
+
         Context context = requireContext().getApplicationContext();
+
         FirebaseAuth.getInstance().signOut();
 
-        androidx.credentials.CredentialManager.create(context).clearCredentialStateAsync(
-                new androidx.credentials.ClearCredentialStateRequest(),
+        CredentialManager.create(context).clearCredentialStateAsync(
+                new ClearCredentialStateRequest(),
                 null,
-                androidx.core.content.ContextCompat.getMainExecutor(context),
-                new androidx.credentials.CredentialManagerCallback<Void,
-                        androidx.credentials.exceptions.ClearCredentialException>() {
+                ContextCompat.getMainExecutor(context),
+                new CredentialManagerCallback<Void, ClearCredentialException>() {
+
                     @Override
-                    public void onResult(Void result) { }
+                    public void onResult(Void result) {
+                    }
 
                     @Override
                     public void onError(
-                            @androidx.annotation.NonNull
-                            androidx.credentials.exceptions.ClearCredentialException e) {
+                            ClearCredentialException e
+                    ) {
                         Log.w("MyPageFragment", "구글 로그인 상태 초기화 실패", e);
                     }
-                });
+                }
+        );
 
-        Intent intent = new Intent(context, com.example.spotmate.login.PWAuthActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        Intent intent = new Intent(
+                context,
+                com.example.spotmate.login.PWAuthActivity.class
+        );
+
+        intent.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK |
+                        Intent.FLAG_ACTIVITY_CLEAR_TASK
+        );
+
         startActivity(intent);
     }
 
     // 게시글 수 조회
     private void loadPostCount(String uid, TextView postCountView) {
+
         db.collection("spots")
                 .whereEqualTo("authorUid", uid)
                 .get()
@@ -569,6 +595,7 @@ public class MyPageFragment extends Fragment {
 
     // 친구 수 조회
     private void loadFriendCount(String uid, TextView friendCountView) {
+
         db.collection("users")
                 .document(uid)
                 .collection("friends")
