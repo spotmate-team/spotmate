@@ -182,19 +182,26 @@ public class MyPageFragment extends Fragment {
                         for (DocumentSnapshot document : querySnapshot.getDocuments()) {
                             String placeName = document.getString("placeName");
                             String review = document.getString("comment");
-                            Timestamp createdAt = document.getTimestamp("createdAt");
+                            // 스팟 저장 시 createdAt은 숫자(밀리초)로 저장되므로 Timestamp와 숫자 둘 다 처리
+                            Object createdAtValue = document.get("createdAt");
+                            Long createdAtMillisOrNull = null;
+                            if (createdAtValue instanceof Timestamp) {
+                                createdAtMillisOrNull = ((Timestamp) createdAtValue).toDate().getTime();
+                            } else if (createdAtValue instanceof Number) {
+                                createdAtMillisOrNull = ((Number) createdAtValue).longValue();
+                            }
 
                             // 실제 장소 정보가 없는 문서는 방문 기록에서 제외
-                            if (createdAt == null || placeName == null || placeName.trim().isEmpty()) {
+                            if (createdAtMillisOrNull == null || placeName == null || placeName.trim().isEmpty()) {
                                 continue;
                             }
 
-                            long createdAtMillis = createdAt.toDate().getTime();
+                            long createdAtMillis = createdAtMillisOrNull;
                             long expiresAtMillis = createdAtMillis + (6 * 60 * 60 * 1000L);
 
                             String date = new SimpleDateFormat(
                                     "MM.dd", Locale.KOREAN
-                            ).format(createdAt.toDate());
+                            ).format(new Date(createdAtMillis));
 
                             String remainingTime = "";
 
@@ -256,6 +263,14 @@ public class MyPageFragment extends Fragment {
             startActivity(new Intent(requireContext(), SocialActivity.class));
             requireActivity().finish();
         });
+
+        // 로그아웃: 확인 후 Firebase·구글 로그인 상태를 지우고 로그인 화면으로 이동
+        view.findViewById(R.id.btn_logout).setOnClickListener(v ->
+                new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                        .setMessage("로그아웃할까요?")
+                        .setNegativeButton("취소", null)
+                        .setPositiveButton("로그아웃", (d, which) -> logout())
+                        .show());
 
 // 하단 소셜 탭
         view.findViewById(R.id.tab_social).setOnClickListener(v -> {
@@ -505,6 +520,33 @@ public class MyPageFragment extends Fragment {
                 .addOnFailureListener(e -> {
                     e.printStackTrace();
                 });
+    }
+
+    // 로그아웃: 구글 계정 선택 상태까지 지워야 다음 로그인 때 계정을 다시 고를 수 있음
+    private void logout() {
+        Context context = requireContext().getApplicationContext();
+        FirebaseAuth.getInstance().signOut();
+
+        androidx.credentials.CredentialManager.create(context).clearCredentialStateAsync(
+                new androidx.credentials.ClearCredentialStateRequest(),
+                null,
+                androidx.core.content.ContextCompat.getMainExecutor(context),
+                new androidx.credentials.CredentialManagerCallback<Void,
+                        androidx.credentials.exceptions.ClearCredentialException>() {
+                    @Override
+                    public void onResult(Void result) { }
+
+                    @Override
+                    public void onError(
+                            @androidx.annotation.NonNull
+                            androidx.credentials.exceptions.ClearCredentialException e) {
+                        Log.w("MyPageFragment", "구글 로그인 상태 초기화 실패", e);
+                    }
+                });
+
+        Intent intent = new Intent(context, com.example.spotmate.login.PWAuthActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
     }
 
     // 게시글 수 조회
