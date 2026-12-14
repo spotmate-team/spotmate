@@ -80,8 +80,11 @@ class SocialActivity : AppCompatActivity() {
             startActivity(Intent(this, FriendSearchActivity::class.java))
         }
         // 마이페이지로 이동
+        // 마이페이지로 이동
         findViewById<View>(R.id.my_page_button).setOnClickListener {
-            startActivity(Intent(this, MainActivity::class.java))
+            val intent = Intent(this, MainActivity::class.java)
+            intent.putExtra("show_mypage", true)
+            startActivity(intent)
         }
         // 홈 버튼을 누르면 지도 화면으로 이동
         findViewById<View>(R.id.tab_home).setOnClickListener {
