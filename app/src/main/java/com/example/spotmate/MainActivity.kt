@@ -10,6 +10,11 @@ import com.example.spotmate.ui.mypage.MyPageFragment
 import com.example.spotmate.spotmap.SpotMapActivity
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import android.graphics.Color
+import android.view.View
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : AppCompatActivity() {
 
@@ -74,5 +79,22 @@ class MainActivity : AppCompatActivity() {
         supportFragmentManager.beginTransaction()
             .replace(R.id.fragment_container, MyPageFragment())
             .commit()
+
+        window.navigationBarColor = Color.WHITE
+        WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightNavigationBars = true
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.fragment_container)) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+
+            view.setPadding(
+                0,
+                0,
+                0,
+                bars.bottom
+            )
+
+            insets
+        }
     }
 }
