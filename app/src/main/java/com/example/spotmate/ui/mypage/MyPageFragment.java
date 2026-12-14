@@ -109,12 +109,22 @@ public class MyPageFragment extends Fragment {
 
         // Firebase 로그인 사용자 정보 가져오기
         if (auth.getCurrentUser() != null) {
-            String firebaseNickname = auth.getCurrentUser().getDisplayName();
+            FirebaseUser user = auth.getCurrentUser();
+            String uid = user.getUid();
+
+            String firebaseNickname = user.getDisplayName();
 
             if (firebaseNickname != null && !firebaseNickname.isEmpty()) {
                 ((TextView)view.findViewById(R.id.tv_nickname))
                         .setText(firebaseNickname);
             }
+
+            // 게시글 수와 친구 수 조회
+            TextView tvPostCount = view.findViewById(R.id.tv_post_count);
+            TextView tvFriendCount = view.findViewById(R.id.tv_friend_count);
+
+            loadPostCount(uid, tvPostCount);
+            loadFriendCount(uid, tvFriendCount);
         }
 
         TextView introductionView =
@@ -495,5 +505,36 @@ public class MyPageFragment extends Fragment {
                 .addOnFailureListener(e -> {
                     e.printStackTrace();
                 });
+    }
+
+    // 게시글 수 조회
+    private void loadPostCount(String uid, TextView postCountView) {
+        db.collection("spots")
+                .whereEqualTo("authorUid", uid)
+                .get()
+                .addOnSuccessListener(querySnapshot ->
+                        postCountView.setText(
+                                String.valueOf(querySnapshot.size())
+                        )
+                )
+                .addOnFailureListener(e ->
+                        Log.e("MyPageFragment", "게시글 수 조회 실패", e)
+                );
+    }
+
+    // 친구 수 조회
+    private void loadFriendCount(String uid, TextView friendCountView) {
+        db.collection("users")
+                .document(uid)
+                .collection("friends")
+                .get()
+                .addOnSuccessListener(querySnapshot ->
+                        friendCountView.setText(
+                                String.valueOf(querySnapshot.size())
+                        )
+                )
+                .addOnFailureListener(e ->
+                        Log.e("MyPageFragment", "친구 수 조회 실패", e)
+                );
     }
 }
